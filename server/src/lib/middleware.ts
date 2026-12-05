@@ -1,26 +1,27 @@
 import type { NextFunction, Request, Response } from 'express'
-import { getDb } from './db.js'
+import { getSession, findUserByUid } from './db.js'
+import { asyncHandler } from './asyncHandler.js'
 
-export function requireAuth(req: Request, res: Response, next: NextFunction): void {
+export const requireAuth = asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
   const header = req.headers.authorization ?? ''
   const token = header.startsWith('Bearer ') ? header.slice(7) : ''
   if (!token) {
     res.status(401).json({ error: 'Chưa đăng nhập.' })
     return
   }
-  const session = getDb().sessions[token]
+  const session = await getSession(token)
   if (!session) {
     res.status(401).json({ error: 'Phiên đăng nhập không hợp lệ.' })
     return
   }
-  const user = getDb().users.find((u) => u.uid === session.uid)
+  const user = await findUserByUid(session.uid)
   if (!user) {
     res.status(401).json({ error: 'Phiên đăng nhập không hợp lệ.' })
     return
   }
   req.user = user
   next()
-}
+})
 
 export function requireAdmin(req: Request, res: Response, next: NextFunction): void {
   if (!req.user || (req.user.role !== 'admin' && req.user.role !== 'root_admin')) {

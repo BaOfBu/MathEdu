@@ -3,6 +3,7 @@ import express from 'express'
 import cors from 'cors'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { connectDb, closeDb } from './lib/db.js'
 import chatRouter from './routes/chat.js'
 import authRouter from './routes/auth.js'
 import postsRouter from './routes/posts.js'
@@ -37,6 +38,20 @@ app.get('*', (req, res, next) => {
   res.sendFile(path.join(dist, 'index.html'), (err) => (err ? next() : undefined))
 })
 
-app.listen(PORT, () => {
-  console.log(`[server] API + static on http://localhost:${PORT}`)
+async function main(): Promise<void> {
+  await connectDb()
+  const server = app.listen(PORT, () => {
+    console.log(`[server] API + static on http://localhost:${PORT}`)
+  })
+  const shutdown = (): void => {
+    server.close()
+    void closeDb()
+  }
+  process.on('SIGTERM', shutdown)
+  process.on('SIGINT', shutdown)
+}
+
+main().catch((err) => {
+  console.error('[server] failed to start:', err)
+  process.exit(1)
 })
