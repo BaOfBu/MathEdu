@@ -9,9 +9,30 @@ interface FeedbackState {
   html: React.ReactNode
 }
 
+function BridgeDiagram() {
+  return (
+    <svg
+      viewBox="0 0 300 190"
+      className="w-full max-h-48 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-950 p-2 text-slate-600 dark:text-slate-300"
+      role="img"
+      aria-label="Sơ đồ tam giác ABC có DE song song BC"
+    >
+      <polygon points="150,22 40,168 260,168" fill="none" stroke="currentColor" strokeWidth="2" />
+      <line x1="95" y1="95" x2="205" y2="95" stroke="#f59e0b" strokeWidth="2.5" />
+      <text x="150" y="16" textAnchor="middle" fontSize="15" fontWeight="700" fill="currentColor">A</text>
+      <text x="26" y="182" textAnchor="middle" fontSize="15" fontWeight="700" fill="currentColor">B</text>
+      <text x="274" y="182" textAnchor="middle" fontSize="15" fontWeight="700" fill="currentColor">C</text>
+      <text x="78" y="92" textAnchor="middle" fontSize="14" fontWeight="700" fill="currentColor">D</text>
+      <text x="222" y="92" textAnchor="middle" fontSize="14" fontWeight="700" fill="currentColor">E</text>
+      <text x="150" y="112" textAnchor="middle" fontSize="11" fontWeight="600" fill="#f59e0b">DE // BC</text>
+    </svg>
+  )
+}
+
 export default function BridgeModal({ realWorld }: { realWorld: LessonRealWorld }) {
   const closeModal = useLesson((s) => s.closeModal)
   const [feedback, setFeedback] = useState<FeedbackState | null>(null)
+  const [imgStage, setImgStage] = useState(0)
 
   function choose(id: string) {
     if (id === realWorld.correctId) {
@@ -60,14 +81,16 @@ export default function BridgeModal({ realWorld }: { realWorld: LessonRealWorld 
         {realWorld.text}
       </div>
       <div className="flex flex-col items-center mb-3">
-        <img
-          src={realWorld.image}
-          onError={(e: React.SyntheticEvent<HTMLImageElement>) => {
-            e.currentTarget.src = realWorld.imageFallback
-          }}
-          className="w-full max-h-48 object-contain rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-950"
-          alt="Cầu Thuận Phước và sơ đồ hình học"
-        />
+        {imgStage >= 2 ? (
+          <BridgeDiagram />
+        ) : (
+          <img
+            src={imgStage === 0 ? realWorld.image : realWorld.imageFallback}
+            onError={() => setImgStage((s) => Math.min(s + 1, 2))}
+            className="w-full max-h-48 object-contain rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-950"
+            alt="Cầu Thuận Phước và sơ đồ hình học"
+          />
+        )}
       </div>
       <div className="space-y-3">
         <div className="grid grid-cols-2 gap-3">

@@ -39,6 +39,18 @@ function getLessons(classNum: number, chapterId: string) {
         desc: 'Khám phá đoạn thẳng tỉ lệ, Định lí Thalès thuận và đảo trực quan trên lưới tọa độ.',
         active: true,
       },
+      {
+        id: 'midsegment',
+        title: 'Bài 2: Đường trung bình của tam giác',
+        desc: 'Khám phá đường trung bình của tam giác: song song với một cạnh và bằng nửa cạnh đó.',
+        active: false,
+      },
+      {
+        id: 'angle-bisector',
+        title: 'Bài 3: Tính chất đường phân giác của tam giác',
+        desc: 'Khám phá tính chất đường phân giác và tỉ lệ các đoạn thẳng trên hai cạnh của tam giác.',
+        active: false,
+      },
     ]
   }
   return []
@@ -159,23 +171,56 @@ export default function CoursesView() {
               {lessons.map((ls) => (
                 <button
                   key={ls.id}
-                  onClick={() => navigate(`/lesson/${ls.id}`)}
-                  className={`${card} border-pink-400 w-full p-5 flex items-center justify-between gap-4 cursor-pointer hover:shadow-md`}
+                  disabled={!ls.active}
+                  onClick={() => ls.active && navigate(`/lesson/${ls.id}`)}
+                  className={`${card} ${
+                    ls.active
+                      ? 'border-pink-400 cursor-pointer hover:shadow-md'
+                      : 'border-slate-200 dark:border-slate-800 opacity-60 cursor-not-allowed'
+                  } w-full p-5 flex items-center justify-between gap-4`}
                 >
                   <div className="flex items-center gap-4 text-left">
-                    <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-pink-500 to-purple-600 text-white flex items-center justify-center text-xl shrink-0">
-                      📐
+                    <div
+                      className={`w-12 h-12 rounded-2xl flex items-center justify-center text-xl shrink-0 ${
+                        ls.active
+                          ? 'bg-gradient-to-br from-pink-500 to-purple-600 text-white'
+                          : 'bg-slate-100 dark:bg-slate-800 text-slate-400'
+                      }`}
+                    >
+                      {ls.active ? (
+                        '📐'
+                      ) : (
+                        <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                        </svg>
+                      )}
                     </div>
                     <div>
-                      <span className="px-2 py-0.5 rounded-full bg-pink-100 dark:bg-pink-950 text-pink-700 dark:text-pink-300 text-[11px] font-bold">
-                        Bài học tương tác 2D
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                          ls.active
+                            ? 'bg-pink-100 dark:bg-pink-950 text-pink-700 dark:text-pink-300'
+                            : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
+                        }`}
+                      >
+                        {ls.active ? 'Bài học tương tác 2D' : 'Sắp ra mắt'}
                       </span>
-                      <h4 className="font-bold text-lg mt-1 text-slate-900 dark:text-slate-100">{ls.title}</h4>
+                      <h4
+                        className={`font-bold text-lg mt-1 ${
+                          ls.active ? 'text-slate-900 dark:text-slate-100' : 'text-slate-500 dark:text-slate-400'
+                        }`}
+                      >
+                        {ls.title}
+                      </h4>
                       <p className="text-xs text-slate-500 dark:text-slate-400">{ls.desc}</p>
                     </div>
                   </div>
-                  <span className="px-4 py-2 rounded-xl bg-pink-500 text-white text-xs font-bold shrink-0">
-                    Vào học
+                  <span
+                    className={`px-4 py-2 rounded-xl text-xs font-bold shrink-0 ${
+                      ls.active ? 'bg-pink-500 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-400'
+                    }`}
+                  >
+                    {ls.active ? 'Vào học' : 'Chưa mở'}
                   </span>
                 </button>
               ))}
