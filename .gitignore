@@ -1,0 +1,14 @@
+node_modules/
+dist/
+build/
+coverage/
+.env
+.env.local
+*.local
+*.log
+npm-debug.log*
+.DS_Store
+server/data/
+.opencode/
+opencode.lnk
+opencode.json

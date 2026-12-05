@@ -1,0 +1,3122 @@
+<!-- ... existing code ... -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, getDoc, getDocs, collection, onSnapshot, addDoc, updateDoc, increment } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // ==========================================
+        // CẤU HÌNH HỆ THỐNG & FIREBASE (CÓ FALLBACK LOCALSTORAGE)
+        // ==========================================
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'eduspace-v2';
+        let app = null;
+        let auth = null;
+        let db = null;
+        let useFirebase = false;
+        let authReadyPromise = Promise.resolve(false);
+
+        try {
+            if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+                const firebaseConfig = typeof __firebase_config === 'string' ? JSON.parse(__firebase_config) : __firebase_config;
+                if (firebaseConfig && firebaseConfig.apiKey) {
+                    app = initializeApp(firebaseConfig);
+                    auth = getAuth(app);
+                    db = getFirestore(app);
+                    useFirebase = true;
+                    authReadyPromise = (async () => {
+                        try {
+                            if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                                await signInWithCustomToken(auth, __initial_auth_token);
+                            } else if (!auth.currentUser) {
+                                await signInAnonymously(auth);
+                            }
+                            return !!auth.currentUser;
+                        } catch (e) {
+                            console.warn("Firebase auth fallback sang LocalStorage:", e);
+                            useFirebase = false;
+                            return false;
+                        }
+                    })();
+                }
+            }
+        } catch (err) {
+            console.warn("Chuyển sang chế độ lưu trữ cục bộ (LocalStorage):", err);
+            useFirebase = false;
+        }
+
+        async function ensureFirebaseReady() {
+            if (!useFirebase || !db || !auth) return false;
+            try {
+                await authReadyPromise;
+                if (!auth.currentUser) {
+                    await signInAnonymously(auth);
+                }
+                return !!auth.currentUser;
+            } catch (err) {
+                console.warn("Không thể kết nối Firebase Auth, dùng LocalStorage:", err);
+                return false;
+            }
+        }
+
+        // Trạng thái toàn cục
+        let currentUserProfile = null;
+        let unsubscribePosts = null;
+        let unsubscribeUsers = null;
+        let unsubscribeLogs = null;
+        let unsubscribeStats = null;
+        let unsubscribePasswordRequests = null;
+        let unsubscribeMistakes = null;
+
+        let allMistakeLogs = [];
+        let allUsersForMistakes = [];
+        let adminRealtimeState = {
+            users: [],
+            posts: [],
+            logs: [],
+            visits: 0,
+            fpRequests: []
+        };
+        let currentTheme = localStorage.getItem('mathedu_theme') || 'light';
+
+        let pendingPostImage = null;
+        let pendingChatAttachment = null;
+        let pendingGeoChatAttachment = null;
+
+        let fpTargetEmail = null;
+        let fpCurrentReqId = null;
+        let fpTimerInterval = null;
+        let unsubscribeFpWatch = null;
+        let modalOnCloseCallback = null;
+
+        let selectedLevel = null;
+        let selectedClass = null;
+        let selectedChapter = null;
+
+        // ==========================================
+        // LƯU TRỮ CỤC BỘ & ĐỒNG BỘ HÓA
+        // ==========================================
+        const LS_KEYS = {
+            USERS: `mathedu_${appId}_users`,
+            SHARED_USERS: 'mathedu_shared_users',
+            POSTS: `mathedu_${appId}_posts`,
+            LOGS: `mathedu_${appId}_logs`,
+            MISTAKES: `mathedu_${appId}_mistakes`,
+            SESSION: `mathedu_${appId}_session`,
+            VISITS: `mathedu_${appId}_visits`,
+            FP_REQUESTS: `mathedu_${appId}_fp_requests`
+        };
+
+        function getLocalData(key, defaultVal = []) {
+            try {
+                const raw = localStorage.getItem(key);
+                return raw ? JSON.parse(raw) : defaultVal;
+            } catch (e) {
+                return defaultVal;
+            }
+        }
+
+        function setLocalData(key, val) {
+            try {
+                localStorage.setItem(key, JSON.stringify(val));
+            } catch (e) {
+                console.error("Lỗi lưu LocalStorage:", e);
+            }
+        }
+
+        function isRootAdminCandidate(name, userType) {
+            return userType === 'teacher' && (name || '').trim().toLowerCase() === 'trương hải châu';
+        }
+
+        function mergeUserLists(...lists) {
+            const byEmail = new Map();
+            lists.flat().forEach(u => {
+                if (!u || !u.email) return;
+                const normEmail = String(u.email).trim().toLowerCase();
+                const existing = byEmail.get(normEmail);
+                const merged = existing ? { ...existing, ...u } : { ...u };
+                merged.email = normEmail;
+                if (isRootAdminCandidate(merged.name, merged.userType)) {
+                    merged.role = 'root_admin';
+                    merged.requestAdmin = false;
+                }
+                byEmail.set(normEmail, merged);
+            });
+            return Array.from(byEmail.values());
+        }
+
+        function getAllLocalUsersMerged() {
+            const appUsers = getLocalData(LS_KEYS.USERS, []);
+            const sharedUsers = getLocalData(LS_KEYS.SHARED_USERS, []);
+            const merged = mergeUserLists(sharedUsers, appUsers);
+            return merged.filter(u => u.uid !== 'root_admin_01');
+        }
+
+        function saveAllLocalUsers(users) {
+            const cleaned = mergeUserLists(users).filter(u => u.uid !== 'root_admin_01');
+            setLocalData(LS_KEYS.USERS, cleaned);
+            setLocalData(LS_KEYS.SHARED_USERS, cleaned);
+            return cleaned;
+        }
+
+        function ensureDefaultUsers() {
+            const merged = getAllLocalUsersMerged();
+            saveAllLocalUsers(merged);
+        }
+
+        // ==========================================
+        // TIỆN ÍCH GIAO DIỆN & TOÁN HỌC
+        // ==========================================
+        function escapeHtml(str) {
+            if (str === null || str === undefined) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        function normalizeText(str) {
+            return String(str || '')
+                .normalize('NFC')
+                .toLowerCase()
+                .replace(/\s+/g, ' ')
+                .trim();
+        }
+
+        function stripVietnameseDiacritics(str) {
+            return normalizeText(str)
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .replace(/đ/g, 'd');
+        }
+
+        function renderMath(rootEl = document.body) {
+            if (typeof renderMathInElement === 'function' && rootEl) {
+                try {
+                    renderMathInElement(rootEl, {
+                        delimiters: [
+                            { left: '$$', right: '$$', display: true },
+                            { left: '$', right: '$', display: false },
+                            { left: '\\(', right: '\\)', display: false },
+                            { left: '\\[', right: '\\]', display: true }
+                        ],
+                        throwOnError: false
+                    });
+                } catch (e) {
+                    console.warn("KaTeX render warning:", e);
+                }
+            }
+        }
+
+        function applyTheme(theme) {
+            currentTheme = theme === 'dark' ? 'dark' : 'light';
+            localStorage.setItem('mathedu_theme', currentTheme);
+            if (currentTheme === 'dark') {
+                document.documentElement.classList.add('dark');
+                document.body.classList.add('dark');
+            } else {
+                document.documentElement.classList.remove('dark');
+                document.body.classList.remove('dark');
+            }
+            const icon = document.getElementById('theme-icon');
+            const label = document.getElementById('theme-label');
+            if (icon) icon.className = currentTheme === 'dark' ? 'fas fa-sun text-yellow-400' : 'fas fa-moon text-indigo-500';
+            if (label) label.textContent = currentTheme === 'dark' ? 'Giao diện sáng' : 'Giao diện tối';
+            if (geoCanvas) drawGeometry();
+        }
+
+        function toggleTheme() {
+            applyTheme(currentTheme === 'dark' ? 'light' : 'dark');
+        }
+
+        function showModal(title, message, type = 'info', onClose = null) {
+            modalOnCloseCallback = typeof onClose === 'function' ? onClose : null;
+            const modal = document.getElementById('custom-modal');
+            const iconEl = document.getElementById('modal-icon');
+            const titleEl = document.getElementById('modal-title');
+            const msgEl = document.getElementById('modal-message');
+            if (!modal || !titleEl || !msgEl) return;
+
+            titleEl.textContent = title;
+            msgEl.innerHTML = message;
+
+            if (iconEl) {
+                if (type === 'success') {
+                    iconEl.className = 'w-14 h-14 rounded-full bg-green-100 text-green-600 flex items-center justify-center mx-auto mb-4 text-2xl';
+                    iconEl.innerHTML = '<i class="fas fa-check"></i>';
+                } else if (type === 'error') {
+                    iconEl.className = 'w-14 h-14 rounded-full bg-red-100 text-red-600 flex items-center justify-center mx-auto mb-4 text-2xl';
+                    iconEl.innerHTML = '<i class="fas fa-times"></i>';
+                } else if (type === 'warning') {
+                    iconEl.className = 'w-14 h-14 rounded-full bg-yellow-100 text-yellow-600 flex items-center justify-center mx-auto mb-4 text-2xl';
+                    iconEl.innerHTML = '<i class="fas fa-exclamation"></i>';
+                } else {
+                    iconEl.className = 'w-14 h-14 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center mx-auto mb-4 text-2xl';
+                    iconEl.innerHTML = '<i class="fas fa-info"></i>';
+                }
+            }
+
+            modal.classList.remove('hidden');
+            renderMath(modal);
+        }
+
+        function closeCustomModal() {
+            document.getElementById('custom-modal')?.classList.add('hidden');
+            if (modalOnCloseCallback) {
+                const cb = modalOnCloseCallback;
+                modalOnCloseCallback = null;
+                cb();
+            }
+        }
+
+        function isAdminUser(user) {
+            return !!user && (user.role === 'admin' || user.role === 'root_admin');
+        }
+
+        function getRoleDisplayName(user) {
+            if (!user) return 'Khách';
+            if (user.role === 'root_admin') return 'Admin Chủ';
+            if (user.role === 'admin') return 'Quản trị viên (Admin)';
+            if (user.userType === 'teacher') return 'Giáo viên';
+            if (user.userType === 'student_group') return 'Nhóm học sinh';
+            return 'Học sinh';
+        }
+
+        // ==========================================
+        // ĐĂNG KÝ, ĐĂNG NHẬP & HỒ SƠ CÁ NHÂN
+        // ==========================================
+        function switchAuthTab(tab) {
+            const loginTab = document.getElementById('tab-login');
+            const regTab = document.getElementById('tab-register');
+            const loginForm = document.getElementById('login-form');
+            const regForm = document.getElementById('register-form');
+            if (!loginTab || !regTab || !loginForm || !regForm) return;
+
+            if (tab === 'login') {
+                loginTab.classList.add('border-pink-500', 'text-pink-600');
+                loginTab.classList.remove('border-transparent', 'text-muted');
+                regTab.classList.remove('border-pink-500', 'text-pink-600');
+                regTab.classList.add('border-transparent', 'text-muted');
+                loginForm.classList.remove('hidden');
+                regForm.classList.add('hidden');
+            } else {
+                regTab.classList.add('border-pink-500', 'text-pink-600');
+                regTab.classList.remove('border-transparent', 'text-muted');
+                loginTab.classList.remove('border-pink-500', 'text-pink-600');
+                loginTab.classList.add('border-transparent', 'text-muted');
+                regForm.classList.remove('hidden');
+                loginForm.classList.add('hidden');
+                handleRegRoleChange();
+            }
+        }
+
+        function addGroupMemberRow(containerId = 'reg-group-members-list', nameVal = '', sttVal = '') {
+            const list = document.getElementById(containerId);
+            if (!list) return;
+            const row = document.createElement('div');
+            row.className = 'flex items-center gap-2 group-member-row';
+            row.innerHTML = `
+                <input type="text" placeholder="Họ và tên thành viên" value="${escapeHtml(nameVal)}" class="member-name-input flex-1 px-3 py-2 rounded-xl border border-theme text-xs focus:outline-none focus:ring-2 focus:ring-pink-400" style="background: var(--bg-main)">
+                <input type="text" placeholder="STT" value="${escapeHtml(sttVal)}" class="member-stt-input w-20 px-3 py-2 rounded-xl border border-theme text-xs text-center focus:outline-none focus:ring-2 focus:ring-pink-400" style="background: var(--bg-main)">
+                <button type="button" onclick="this.parentElement.remove()" class="w-8 h-8 rounded-lg text-red-500 hover:bg-red-50 flex items-center justify-center shrink-0" title="Xóa thành viên">
+                    <i class="fas fa-trash-alt text-xs"></i>
+                </button>
+            `;
+            list.appendChild(row);
+        }
+
+        function collectGroupMembers(containerId = 'reg-group-members-list') {
+            const list = document.getElementById(containerId);
+            if (!list) return [];
+            const rows = list.querySelectorAll('.group-member-row');
+            const members = [];
+            rows.forEach(r => {
+                const name = r.querySelector('.member-name-input')?.value.trim() || '';
+                const stt = r.querySelector('.member-stt-input')?.value.trim() || '';
+                if (name || stt) {
+                    members.push({ name, stt });
+                }
+            });
+            return members;
+        }
+
+        function handleRegRoleChange() {
+            const role = document.getElementById('reg-role')?.value || 'student';
+            const nameLabel = document.getElementById('reg-name-label');
+            const emailLabel = document.getElementById('reg-email-label');
+            const nameInput = document.getElementById('reg-name');
+            const emailInput = document.getElementById('reg-email');
+            const studentFields = document.getElementById('reg-student-fields');
+            const groupFields = document.getElementById('reg-group-fields');
+            const teacherFields = document.getElementById('reg-teacher-fields');
+
+            studentFields?.classList.add('hidden');
+            groupFields?.classList.add('hidden');
+            teacherFields?.classList.add('hidden');
+
+            if (role === 'student_group') {
+                if (nameLabel) nameLabel.textContent = 'Tên nhóm';
+                if (nameInput) nameInput.placeholder = 'VD: Nhóm Hoa Hướng Dương';
+                if (emailLabel) emailLabel.textContent = 'Email nhóm trưởng (dùng để đăng nhập)';
+                if (emailInput) emailInput.placeholder = 'nhomtruong@email.com';
+                groupFields?.classList.remove('hidden');
+                const list = document.getElementById('reg-group-members-list');
+                if (list && list.children.length === 0) {
+                    addGroupMemberRow('reg-group-members-list');
+                    addGroupMemberRow('reg-group-members-list');
+                }
+            } else if (role === 'teacher') {
+                if (nameLabel) nameLabel.textContent = 'Họ và tên Giáo viên';
+                if (nameInput) nameInput.placeholder = 'VD: Trương Hải Châu';
+                if (emailLabel) emailLabel.textContent = 'Email đăng nhập';
+                if (emailInput) emailInput.placeholder = 'giaovien@email.com';
+                teacherFields?.classList.remove('hidden');
+            } else {
+                if (nameLabel) nameLabel.textContent = 'Họ và tên';
+                if (nameInput) nameInput.placeholder = 'Nguyễn Văn A';
+                if (emailLabel) emailLabel.textContent = 'Email đăng nhập';
+                if (emailInput) emailInput.placeholder = 'hocsinh@email.com';
+                studentFields?.classList.remove('hidden');
+            }
+        }
+
+        async function persistUserUpdate(user) {
+            if (!user || !user.email) return;
+            user.email = String(user.email).trim().toLowerCase();
+            if (!user.uid) {
+                user.uid = 'user_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+            }
+            user.id = user.uid;
+
+            if (isRootAdminCandidate(user.name, user.userType)) {
+                user.role = 'root_admin';
+                user.requestAdmin = false;
+            }
+
+            const localUsers = getAllLocalUsersMerged();
+            const idx = localUsers.findIndex(
+                u => u.uid === user.uid || (u.email || '').toLowerCase() === user.email
+            );
+            if (idx >= 0) {
+                localUsers[idx] = { ...localUsers[idx], ...user };
+            } else {
+                localUsers.push(user);
+            }
+            saveAllLocalUsers(localUsers);
+
+            if (currentUserProfile && (currentUserProfile.uid === user.uid || currentUserProfile.email === user.email)) {
+                currentUserProfile = { ...currentUserProfile, ...user };
+                setLocalData(LS_KEYS.SESSION, currentUserProfile);
+            }
+
+            const fbReady = await ensureFirebaseReady();
+            if (fbReady) {
+                try {
+                    await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'users', user.uid), user, { merge: true });
+                } catch (err) {
+                    console.warn("Lỗi cập nhật Firestore user:", err);
+                }
+            }
+        }
+
+        async function fetchAllSyncedUsers() {
+            let localUsers = getAllLocalUsersMerged();
+            const fbReady = await ensureFirebaseReady();
+            if (fbReady) {
+                try {
+                    const snap = await getDocs(collection(db, 'artifacts', appId, 'public', 'data', 'users'));
+                    const remoteUsers = [];
+                    snap.forEach(d => {
+                        const data = d.data();
+                        if (data && data.email) {
+                            remoteUsers.push({ uid: d.id, id: d.id, ...data });
+                        }
+                    });
+                    if (remoteUsers.length > 0) {
+                        localUsers = saveAllLocalUsers([...localUsers, ...remoteUsers]);
+                    }
+                } catch (err) {
+                    console.warn("Không thể tải danh sách người dùng từ Firestore, dùng LocalStorage:", err);
+                }
+            }
+            return localUsers;
+        }
+
+        async function handleRegisterSubmit(event) {
+            event.preventDefault();
+            ensureDefaultUsers();
+
+            const userType = document.getElementById('reg-role').value;
+            const name = document.getElementById('reg-name').value.trim();
+            const email = document.getElementById('reg-email').value.trim().toLowerCase();
+            const password = document.getElementById('reg-password').value;
+            const school = document.getElementById('reg-school').value.trim();
+
+            let userClass = '';
+            let stt = '';
+            let members = [];
+            let requestAdmin = false;
+
+            if (userType === 'student') {
+                userClass = document.getElementById('reg-class')?.value.trim() || '';
+                stt = document.getElementById('reg-stt')?.value.trim() || '';
+            } else if (userType === 'student_group') {
+                userClass = document.getElementById('reg-group-class')?.value.trim() || '';
+                members = collectGroupMembers('reg-group-members-list');
+                if (members.length === 0) {
+                    showModal('Thiếu thông tin thành viên', 'Vui lòng nhập ít nhất 1 thành viên (Tên và STT) cho nhóm học sinh.', 'error');
+                    return;
+                }
+            } else if (userType === 'teacher') {
+                requestAdmin = !!document.getElementById('reg-request-admin')?.checked;
+            }
+
+            const existingUsers = await fetchAllSyncedUsers();
+            if (existingUsers.some(u => (u.email || '').trim().toLowerCase() === email)) {
+                showModal('Email đã tồn tại', 'Email này đã được đăng ký trước đó. Vui lòng đăng nhập hoặc dùng email khác.', 'error');
+                return;
+            }
+
+            const uid = 'user_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+            const isRootAdmin = isRootAdminCandidate(name, userType);
+            const newUser = {
+                uid,
+                id: uid,
+                name,
+                email,
+                leaderEmail: userType === 'student_group' ? email : '',
+                password,
+                school,
+                class: userClass,
+                stt,
+                members,
+                userType,
+                role: isRootAdmin ? 'root_admin' : (userType === 'teacher' ? 'teacher' : 'student'),
+                requestAdmin: isRootAdmin ? false : requestAdmin,
+                createdAt: Date.now(),
+                lastActiveAt: Date.now()
+            };
+
+            await persistUserUpdate(newUser);
+            await logActivity(
+                `Đăng ký tài khoản mới: ${name} (${isRootAdmin ? 'Admin Chủ' : userType === 'student_group' ? 'Nhóm học sinh' : userType === 'teacher' ? 'Giáo viên' : 'Học sinh'})`,
+                newUser,
+                'register'
+            );
+            await loginSuccess(newUser, { isNewRegistration: true });
+            showModal(
+                'Đăng ký thành công!',
+                isRootAdmin
+                    ? `Chào mừng Admin Chủ ${name} đến với MathEdu! Quyền Quản trị viên cao nhất đã được kích hoạt tự động.`
+                    : `Chào mừng ${name} đến với MathEdu!`,
+                'success'
+            );
+        }
+
+        async function handleLoginSubmit(event) {
+            event.preventDefault();
+            const email = document.getElementById('login-email').value.trim().toLowerCase();
+            const password = document.getElementById('login-password').value;
+
+            if (!email || !password) {
+                showModal('Thiếu thông tin', 'Vui lòng nhập đầy đủ Email và Mật khẩu.', 'error');
+                return;
+            }
+
+            ensureDefaultUsers();
+            const allUsers = await fetchAllSyncedUsers();
+            const userByEmail = allUsers.find(u => (u.email || '').trim().toLowerCase() === email);
+
+            if (!userByEmail) {
+                showModal(
+                    'Tài khoản không tồn tại',
+                    'Không tìm thấy tài khoản với email này. Bạn hãy kiểm tra lại địa chỉ email hoặc chuyển sang tab "Đăng ký" để tạo tài khoản mới nhé!',
+                    'error'
+                );
+                return;
+            }
+
+            const savedPass = String(userByEmail.password ?? '');
+            const inputPass = String(password);
+            const passMatched = savedPass === inputPass || savedPass.trim() === inputPass.trim();
+
+            if (!passMatched) {
+                showModal('Sai mật khẩu', 'Mật khẩu không chính xác. Vui lòng thử lại hoặc sử dụng chức năng "Quên mật khẩu?".', 'error');
+                return;
+            }
+
+            const foundUser = { ...userByEmail, lastActiveAt: Date.now() };
+            if (isRootAdminCandidate(foundUser.name, foundUser.userType) && foundUser.role !== 'root_admin') {
+                foundUser.role = 'root_admin';
+                foundUser.requestAdmin = false;
+            }
+
+            await persistUserUpdate(foundUser);
+            await logActivity(`Đăng nhập hệ thống (${getRoleDisplayName(foundUser)})`, foundUser, 'login');
+            await loginSuccess(foundUser);
+        }
+
+        function showAuthView() {
+            currentUserProfile = null;
+            document.getElementById('view-auth')?.classList.remove('hidden');
+            document.getElementById('sidebar')?.classList.add('hidden');
+            document.getElementById('sidebar')?.classList.remove('flex');
+            document.getElementById('mobile-header')?.classList.add('hidden');
+            ['view-courses', 'view-forum', 'view-ai-tutor', 'view-admin', 'view-geometry'].forEach(id => {
+                document.getElementById(id)?.classList.add('hidden');
+            });
+        }
+
+        function updateUserSidebarUI() {
+            if (!currentUserProfile) return;
+            const nameEl = document.getElementById('sidebar-user-name');
+            const roleEl = document.getElementById('sidebar-user-role');
+            const avatarEl = document.getElementById('sidebar-user-avatar');
+            const reqAdminBtn = document.getElementById('btn-request-admin-sidebar');
+            const navAdmin = document.getElementById('nav-admin');
+
+            if (nameEl) nameEl.textContent = currentUserProfile.name || 'Người dùng';
+            if (roleEl) roleEl.textContent = getRoleDisplayName(currentUserProfile);
+            if (avatarEl) avatarEl.textContent = (currentUserProfile.name || 'U').charAt(0).toUpperCase();
+
+            if (navAdmin) {
+                if (isAdminUser(currentUserProfile)) {
+                    navAdmin.classList.remove('hidden');
+                } else {
+                    navAdmin.classList.add('hidden');
+                }
+            }
+
+            if (reqAdminBtn) {
+                if (currentUserProfile.userType === 'teacher' && !isAdminUser(currentUserProfile) && !currentUserProfile.requestAdmin) {
+                    reqAdminBtn.classList.remove('hidden');
+                } else {
+                    reqAdminBtn.classList.add('hidden');
+                }
+            }
+        }
+
+        async function loginSuccess(user, options = {}) {
+            currentUserProfile = user;
+            setLocalData(LS_KEYS.SESSION, user);
+
+            await incrementVisitCount();
+            if (options.isSessionRestore) {
+                await logActivity(`Truy cập hệ thống (${getRoleDisplayName(user)})`, user, 'visit');
+            }
+
+            document.getElementById('view-auth')?.classList.add('hidden');
+            document.getElementById('sidebar')?.classList.remove('hidden');
+            document.getElementById('sidebar')?.classList.add('flex');
+            document.getElementById('mobile-header')?.classList.remove('hidden');
+
+            updateUserSidebarUI();
+            subscribeMistakes();
+            navigate('courses');
+        }
+
+        function handleLogout() {
+            localStorage.removeItem(LS_KEYS.SESSION);
+            if (unsubscribePosts) { unsubscribePosts(); unsubscribePosts = null; }
+            if (unsubscribeUsers) { unsubscribeUsers(); unsubscribeUsers = null; }
+            if (unsubscribeLogs) { unsubscribeLogs(); unsubscribeLogs = null; }
+            if (unsubscribeStats) { unsubscribeStats(); unsubscribeStats = null; }
+            if (unsubscribePasswordRequests) { unsubscribePasswordRequests(); unsubscribePasswordRequests = null; }
+            if (unsubscribeMistakes) { unsubscribeMistakes(); unsubscribeMistakes = null; }
+            showAuthView();
+        }
+
+        async function requestAdminPostLogin() {
+            if (!currentUserProfile) return;
+            currentUserProfile.requestAdmin = true;
+            await persistUserUpdate(currentUserProfile);
+            updateUserSidebarUI();
+            await logActivity(`Gửi yêu cầu cấp quyền Admin`, currentUserProfile, 'admin_req');
+            showModal('Đã gửi yêu cầu', 'Yêu cầu cấp quyền Admin của bạn đã được gửi đến Admin Chủ.', 'success');
+        }
+
+        function openProfileModal() {
+            if (!currentUserProfile) return;
+            document.getElementById('profile-name').value = currentUserProfile.name || '';
+            document.getElementById('profile-email').value = currentUserProfile.email || '';
+            document.getElementById('profile-school').value = currentUserProfile.school || '';
+
+            const stuFields = document.getElementById('profile-student-fields');
+            const grpFields = document.getElementById('profile-group-fields');
+            stuFields?.classList.add('hidden');
+            grpFields?.classList.add('hidden');
+
+            if (currentUserProfile.userType === 'student') {
+                stuFields?.classList.remove('hidden');
+                document.getElementById('profile-class').value = currentUserProfile.class || '';
+                document.getElementById('profile-stt').value = currentUserProfile.stt || '';
+            } else if (currentUserProfile.userType === 'student_group') {
+                grpFields?.classList.remove('hidden');
+                document.getElementById('profile-group-class').value = currentUserProfile.class || '';
+                const list = document.getElementById('profile-group-members-list');
+                if (list) {
+                    list.innerHTML = '';
+                    const members = Array.isArray(currentUserProfile.members) ? currentUserProfile.members : [];
+                    if (members.length === 0) {
+                        addGroupMemberRow('profile-group-members-list');
+                    } else {
+                        members.forEach(m => addGroupMemberRow('profile-group-members-list', m.name || '', m.stt || ''));
+                    }
+                }
+            }
+
+            document.getElementById('profile-modal')?.classList.remove('hidden');
+        }
+
+        function closeProfileModal() {
+            document.getElementById('profile-modal')?.classList.add('hidden');
+        }
+
+        async function saveProfileChanges(event) {
+            if (event) event.preventDefault();
+            if (!currentUserProfile) return;
+
+            const newName = document.getElementById('profile-name').value.trim();
+            const newSchool = document.getElementById('profile-school').value.trim();
+            if (!newName) {
+                showModal('Thiếu thông tin', 'Tên hiển thị không được để trống.', 'error');
+                return;
+            }
+
+            currentUserProfile.name = newName;
+            currentUserProfile.school = newSchool;
+
+            if (currentUserProfile.userType === 'student') {
+                currentUserProfile.class = document.getElementById('profile-class').value.trim();
+                currentUserProfile.stt = document.getElementById('profile-stt').value.trim();
+            } else if (currentUserProfile.userType === 'student_group') {
+                currentUserProfile.class = document.getElementById('profile-group-class').value.trim();
+                currentUserProfile.members = collectGroupMembers('profile-group-members-list');
+            }
+
+            await persistUserUpdate(currentUserProfile);
+            updateUserSidebarUI();
+            closeProfileModal();
+            showModal('Đã lưu', 'Thông tin cá nhân đã được cập nhật.', 'success');
+        }
+
+        // ==========================================
+        // KHÔI PHỤC MẬT KHẨU (ĐỒNG BỘ VỚI ADMIN CHỦ)
+        // ==========================================
+        function showForgotPassword(event) {
+            if (event) event.preventDefault();
+            document.getElementById('fp-step-1')?.classList.remove('hidden');
+            document.getElementById('fp-step-wait')?.classList.add('hidden');
+            document.getElementById('fp-step-code')?.classList.add('hidden');
+            document.getElementById('fp-step-newpass')?.classList.add('hidden');
+            if (document.getElementById('fp-email')) document.getElementById('fp-email').value = '';
+            if (document.getElementById('fp-code')) document.getElementById('fp-code').value = '';
+            if (document.getElementById('fp-new-password')) document.getElementById('fp-new-password').value = '';
+            document.getElementById('forgot-password-modal')?.classList.remove('hidden');
+        }
+
+        function closeForgotPassword() {
+            if (fpTimerInterval) {
+                clearInterval(fpTimerInterval);
+                fpTimerInterval = null;
+            }
+            if (unsubscribeFpWatch) {
+                unsubscribeFpWatch();
+                unsubscribeFpWatch = null;
+            }
+            document.getElementById('forgot-password-modal')?.classList.add('hidden');
+        }
+
+        function advanceFpToCodeStep() {
+            if (fpTimerInterval) {
+                clearInterval(fpTimerInterval);
+                fpTimerInterval = null;
+            }
+            if (unsubscribeFpWatch) {
+                unsubscribeFpWatch();
+                unsubscribeFpWatch = null;
+            }
+            document.getElementById('fp-step-wait')?.classList.add('hidden');
+            document.getElementById('fp-step-code')?.classList.remove('hidden');
+        }
+
+        async function submitForgotPassword() {
+            const email = document.getElementById('fp-email').value.trim().toLowerCase();
+            if (!email) {
+                showModal('Thiếu email', 'Vui lòng nhập email của bạn.', 'error');
+                return;
+            }
+            const users = await fetchAllSyncedUsers();
+            const targetUser = users.find(u => (u.email || '').trim().toLowerCase() === email);
+            if (!targetUser) {
+                showModal('Không tìm thấy', 'Email này chưa được đăng ký trên hệ thống.', 'error');
+                return;
+            }
+
+            fpTargetEmail = email;
+            const reqId = 'fp_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+            fpCurrentReqId = reqId;
+            const fpReq = {
+                id: reqId,
+                email,
+                userName: targetUser.name || email,
+                status: 'pending',
+                createdAt: Date.now()
+            };
+
+            const localReqs = getLocalData(LS_KEYS.FP_REQUESTS, []);
+            localReqs.unshift(fpReq);
+            setLocalData(LS_KEYS.FP_REQUESTS, localReqs);
+
+            const fbReady = await ensureFirebaseReady();
+            if (fbReady) {
+                try {
+                    await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'fp_requests', reqId), fpReq);
+                } catch (e) {
+                    console.warn("Lỗi gửi yêu cầu quên mật khẩu lên Firestore:", e);
+                }
+            }
+
+            await logActivity(`Yêu cầu khôi phục mật khẩu cho tài khoản: ${targetUser.name} (${email})`, targetUser, 'fp_req');
+
+            document.getElementById('fp-step-1')?.classList.add('hidden');
+            document.getElementById('fp-step-wait')?.classList.remove('hidden');
+
+            if (fbReady) {
+                try {
+                    unsubscribeFpWatch = onSnapshot(
+                        doc(db, 'artifacts', appId, 'public', 'data', 'fp_requests', reqId),
+                        (snap) => {
+                            if (snap.exists() && snap.data()?.status === 'approved') {
+                                advanceFpToCodeStep();
+                            }
+                        }
+                    );
+                } catch (e) {
+                    console.warn("Lỗi theo dõi duyệt quên mật khẩu:", e);
+                }
+            }
+
+            let seconds = 15;
+            const timerEl = document.getElementById('fp-timer');
+            if (timerEl) timerEl.textContent = `Đang chờ Admin Chủ duyệt (${seconds}s)...`;
+            fpTimerInterval = setInterval(() => {
+                const latestLocal = getLocalData(LS_KEYS.FP_REQUESTS, []).find(r => r.id === reqId);
+                if (latestLocal && latestLocal.status === 'approved') {
+                    advanceFpToCodeStep();
+                    return;
+                }
+                seconds--;
+                if (seconds <= 0) {
+                    advanceFpToCodeStep();
+                } else if (timerEl) {
+                    timerEl.textContent = `Đang chờ Admin Chủ duyệt (${seconds}s)...`;
+                }
+            }, 1000);
+        }
+
+        function verifyFpCode() {
+            const code = document.getElementById('fp-code').value.trim();
+            if (code !== '123456') {
+                showModal('Sai mã xác nhận', 'Mã xác nhận chưa chính xác (gợi ý: 123456).', 'error');
+                return;
+            }
+            document.getElementById('fp-step-code')?.classList.add('hidden');
+            document.getElementById('fp-step-newpass')?.classList.remove('hidden');
+        }
+
+        async function saveNewPassword() {
+            const newPass = document.getElementById('fp-new-password').value;
+            if (!newPass || newPass.length < 6) {
+                showModal('Mật khẩu quá ngắn', 'Mật khẩu mới cần có ít nhất 6 ký tự.', 'error');
+                return;
+            }
+            const users = await fetchAllSyncedUsers();
+            const target = users.find(u => (u.email || '').trim().toLowerCase() === fpTargetEmail);
+            if (target) {
+                target.password = newPass;
+                await persistUserUpdate(target);
+                await logActivity(`Đã đổi mật khẩu mới thành công`, target, 'fp_done');
+            }
+            closeForgotPassword();
+            showModal('Thành công', 'Mật khẩu của bạn đã được cập nhật. Hãy đăng nhập lại!', 'success');
+        }
+
+        // ==========================================
+        // ĐIỀU HƯỚNG & KHÓA HỌC TOÁN (ĐỊNH LÍ THALÈS)
+        // ==========================================
+        function navigate(view) {
+            ['view-courses', 'view-forum', 'view-ai-tutor', 'view-admin', 'view-geometry'].forEach(id => {
+                document.getElementById(id)?.classList.add('hidden');
+            });
+
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.classList.remove('bg-pink-500', 'text-white', 'shadow-md');
+            });
+
+            const activeBtn = document.querySelector(`.nav-btn[data-view="${view}"]`);
+            if (activeBtn) {
+                activeBtn.classList.add('bg-pink-500', 'text-white', 'shadow-md');
+            }
+
+            if (view === 'courses') {
+                document.getElementById('view-courses')?.classList.remove('hidden');
+                backToClasses();
+            } else if (view === 'forum') {
+                document.getElementById('view-forum')?.classList.remove('hidden');
+                loadForumPosts();
+            } else if (view === 'ai-tutor') {
+                document.getElementById('view-ai-tutor')?.classList.remove('hidden');
+            } else if (view === 'admin') {
+                document.getElementById('view-admin')?.classList.remove('hidden');
+                loadAdminDashboard();
+            }
+
+            document.getElementById('sidebar')?.classList.add('-translate-x-full');
+            renderMath();
+        }
+
+        function showClasses(level) {
+            selectedLevel = level;
+            document.getElementById('course-levels')?.classList.add('hidden');
+            document.getElementById('course-classes')?.classList.remove('hidden');
+            document.getElementById('course-chapters')?.classList.add('hidden');
+            document.getElementById('course-lessons')?.classList.add('hidden');
+            document.getElementById('lesson-detail')?.classList.add('hidden');
+
+            const title = document.getElementById('classes-title');
+            const grid = document.getElementById('classes-grid');
+            if (!grid) return;
+
+            const classes = level === 'THCS'
+                ? [
+                    { id: 6, name: 'Toán Lớp 6', desc: 'Số tự nhiên, Phân số & Hình học trực quan' },
+                    { id: 7, name: 'Toán Lớp 7', desc: 'Số hữu tỉ, Tam giác bằng nhau & Xác suất' },
+                    { id: 8, name: 'Toán Lớp 8', desc: 'Đa thức, Tứ giác, Định lí Thalès & Tam giác đồng dạng', featured: true },
+                    { id: 9, name: 'Toán Lớp 9', desc: 'Căn bậc hai, Hệ thức lượng & Đường tròn' }
+                ]
+                : [
+                    { id: 10, name: 'Toán Lớp 10', desc: 'Mệnh đề, Hàm số bậc hai & Vectơ' },
+                    { id: 11, name: 'Toán Lớp 11', desc: 'Lượng giác, Dãy số & Quan hệ song song' },
+                    { id: 12, name: 'Toán Lớp 12', desc: 'Khảo sát hàm số, Tích phân & Hình học Oxyz' }
+                ];
+
+            if (title) title.textContent = `Danh sách lớp - Cấp ${level}`;
+            grid.innerHTML = classes.map(c => `
+                <div onclick="showChapters(${c.id})" class="surface p-6 rounded-2xl border ${c.featured ? 'border-pink-400 ring-2 ring-pink-200' : 'border-theme'} cursor-pointer hover:shadow-lg transition-all">
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="w-11 h-11 rounded-xl bg-pink-100 text-pink-600 font-bold flex items-center justify-center text-lg">${c.id}</span>
+                        ${c.featured ? '<span class="px-2.5 py-1 rounded-full bg-pink-500 text-white text-[11px] font-bold">Nổi bật</span>' : ''}
+                    </div>
+                    <h4 class="font-bold text-lg mb-1">${c.name}</h4>
+                    <p class="text-xs text-muted">${c.desc}</p>
+                </div>
+            `).join('');
+        }
+
+        function backToClasses() {
+            document.getElementById('course-levels')?.classList.remove('hidden');
+            document.getElementById('course-classes')?.classList.add('hidden');
+            document.getElementById('course-chapters')?.classList.add('hidden');
+            document.getElementById('course-lessons')?.classList.add('hidden');
+            document.getElementById('lesson-detail')?.classList.add('hidden');
+        }
+
+        function showChapters(classNum) {
+            selectedClass = classNum;
+            document.getElementById('course-classes')?.classList.add('hidden');
+            document.getElementById('course-chapters')?.classList.remove('hidden');
+            document.getElementById('course-lessons')?.classList.add('hidden');
+            document.getElementById('lesson-detail')?.classList.add('hidden');
+
+            const title = document.getElementById('chapters-title');
+            const list = document.getElementById('chapters-list');
+            if (!list) return;
+            if (title) title.textContent = `Toán Lớp ${classNum} - Danh sách chương`;
+
+            const chapters = classNum === 8
+                ? [
+                    { id: 'c7', name: 'Chương VII: Định lí Thalès', desc: 'Đoạn thẳng tỉ lệ, Định lí Thalès thuận và đảo, Đường trung bình của tam giác', active: true },
+                    { id: 'c8', name: 'Chương VIII: Hình đồng dạng', desc: 'Tam giác đồng dạng và ứng dụng thực tế', active: false }
+                ]
+                : [
+                    { id: 'c1', name: `Chương I: Kiến thức trọng tâm Toán ${classNum}`, desc: 'Chủ đề đại số và hình học cơ bản', active: true }
+                ];
+
+            list.innerHTML = chapters.map(ch => `
+                <div onclick="showLessons('${ch.id}')" class="surface p-5 rounded-2xl border border-theme cursor-pointer hover:border-pink-400 transition-all flex items-center justify-between">
+                    <div>
+                        <h4 class="font-bold text-base mb-1">${ch.name}</h4>
+                        <p class="text-xs text-muted">${ch.desc}</p>
+                    </div>
+                    <i class="fas fa-chevron-right text-pink-500"></i>
+                </div>
+            `).join('');
+        }
+
+        function backToChapters() {
+            showClasses(selectedLevel || 'THCS');
+        }
+
+        function showLessons(chapterId) {
+            selectedChapter = chapterId;
+            document.getElementById('course-chapters')?.classList.add('hidden');
+            document.getElementById('course-lessons')?.classList.remove('hidden');
+            document.getElementById('lesson-detail')?.classList.add('hidden');
+
+            const title = document.getElementById('lessons-title');
+            const list = document.getElementById('lessons-list');
+            if (!list) return;
+            if (title) title.textContent = selectedClass === 8 && chapterId === 'c7' ? 'Chương VII: Định lí Thalès' : 'Danh sách bài học';
+
+            list.innerHTML = `
+                <div onclick="openLessonDetail('thales')" class="surface p-5 rounded-2xl border border-pink-400 cursor-pointer hover:shadow-md transition-all flex items-center justify-between gap-4">
+                    <div class="flex items-center gap-4">
+                        <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-pink-500 to-purple-600 text-white flex items-center justify-center text-xl shrink-0">
+                            <i class="fas fa-drafting-compass"></i>
+                        </div>
+                        <div>
+                            <span class="px-2 py-0.5 rounded-full bg-pink-100 text-pink-700 text-[11px] font-bold">Bài học tương tác 2D</span>
+                            <h4 class="font-bold text-lg mt-1">Bài 1: Định lí Thalès trong tam giác</h4>
+                            <p class="text-xs text-muted">Khám phá đoạn thẳng tỉ lệ, Định lí Thalès thuận và Định lí Thalès đảo trực quan trên lưới tọa độ.</p>
+                        </div>
+                    </div>
+                    <button class="px-4 py-2 rounded-xl bg-pink-500 text-white text-xs font-bold shrink-0">Vào học</button>
+                </div>
+            `;
+        }
+
+        function backToLessons() {
+            showChapters(selectedClass || 8);
+        }
+
+        function openLessonDetail(lessonId) {
+            document.getElementById('course-lessons')?.classList.add('hidden');
+            document.getElementById('lesson-detail')?.classList.remove('hidden');
+            const content = document.getElementById('lesson-detail-content');
+            if (!content) return;
+
+            content.innerHTML = `
+                <div class="space-y-6">
+                    <div class="flex flex-wrap items-center justify-between gap-4 border-b border-theme pb-4">
+                        <div>
+                            <span class="text-xs font-bold uppercase tracking-wider text-pink-600">Toán 8 • Hình học phẳng</span>
+                            <h3 class="text-2xl font-extrabold mt-1">Bài 1: Định lí Thalès trong tam giác</h3>
+                        </div>
+                        <button onclick="startGeometryWorkspace()" class="px-5 py-3 rounded-2xl bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-600 hover:to-purple-700 text-white font-bold text-sm shadow-lg flex items-center gap-2 transition-transform active:scale-95">
+                            <i class="fas fa-compass"></i> Mở không gian thực hành hình học
+                        </button>
+                    </div>
+
+                    <div class="p-5 rounded-2xl border border-amber-300 bg-amber-50/80 dark:bg-amber-950/30 space-y-3">
+                        <div class="flex items-center gap-2 text-amber-700 dark:text-amber-300 font-bold text-base">
+                            <i class="fas fa-lightbulb"></i>
+                            <span>Tình huống mở đầu: Cầu Thuận Phước (Đà Nẵng)</span>
+                        </div>
+                        <p class="text-sm leading-relaxed">
+                            Cây cầu dây võng Thuận Phước bắc qua sông Hàn có các sợi cáp treo thẳng đứng song song với nhau nối từ dây cáp chính xuống mặt cầu.
+                            Giả sử trên một đoạn nhịp cầu tạo thành tam giác $ABC$, hai sợi cáp thẳng đứng song song với cạnh đáy $BC$ cắt hai cạnh $AB, AC$ tại $D$ và $E$ ($DE \parallel BC$).
+                            Nếu biết độ dài các đoạn $AD$, $DB$ và $AE$, liệu ta có thể tính được độ dài sợi cáp $EC$ mà không cần đo trực tiếp hay không?
+                        </p>
+                        <div class="pt-2">
+                            <button onclick="startGeometryWorkspace()" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold">
+                                Bắt đầu thực hành khám phá ngay <i class="fas fa-arrow-right ml-1"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div class="p-4 rounded-2xl border border-theme">
+                            <div class="font-bold text-pink-600 mb-1">Phần 1: Đoạn thẳng tỉ lệ</div>
+                            <p class="text-xs text-muted">Thực hành đo độ dài, tính tỉ số của hai đoạn thẳng và nhận biết cặp đoạn thẳng tỉ lệ.</p>
+                        </div>
+                        <div class="p-4 rounded-2xl border border-theme">
+                            <div class="font-bold text-purple-600 mb-1">Phần 2: Định lí Thalès</div>
+                            <p class="text-xs text-muted">Vẽ đường thẳng song song với một cạnh của tam giác và kiểm chứng tính bất biến khi kéo thả điểm.</p>
+                        </div>
+                        <div class="p-4 rounded-2xl border border-theme">
+                            <div class="font-bold text-emerald-600 mb-1">Phần 3: Định lí Thalès đảo</div>
+                            <p class="text-xs text-muted">Khám phá dấu hiệu nhận biết hai đường thẳng song song thông qua các đoạn thẳng tỉ lệ.</p>
+                        </div>
+                    </div>
+                </div>
+            `;
+            renderMath(content);
+        }
+
+        function backToLessonDetail() {
+            openLessonDetail('thales');
+        }
+
+        // ==========================================
+        // KHÔNG GIAN THỰC HÀNH HÌNH HỌC 2D (ĐỊNH LÍ THALÈS)
+        // ==========================================
+        let geoCanvas = null;
+        let geoCtx = null;
+        let geoActiveTab = 1;
+        let geoUnlockedTab2 = false;
+        let geoUnlockedTab3 = false;
+        let geoTool = 'SELECT';
+        let geoUnit = 'unit'; // 'unit' (đơn vị) | 'cm'
+        let geoShowLengths = true;
+
+        let geoPoints = [];
+        let geoSegments = [];
+        let geoParallelLines = []; // { id, p1Id, p2Id, throughPointId }
+        let geoHistory = [];
+
+        let selectedPointForTool = null;
+        let selectedSegmentForParallel = null;
+        let draggingPoint = null;
+        let hoverPoint = null;
+        let renamingPoint = null;
+
+        // Trạng thái hộp tính toán
+        let calcMode = '1pair'; // '1pair' | '2pair'
+        let calcActiveBox = 'box1';
+        let calcBox1Seg = null;
+        let calcBox2Seg = null;
+        let calcOp = '/';
+        let calc2A1 = null, calc2A2 = null, calc2B1 = null, calc2B2 = null;
+
+        const GRID_STEP = 36; // 1 đơn vị = 36px (1 cm = 2 ô = 72px hoặc quy đổi rõ ràng)
+
+        function getNextPointLabel() {
+            const used = new Set(geoPoints.map(p => p.label));
+            const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+            for (let i = 0; i < alphabet.length; i++) {
+                if (!used.has(alphabet[i])) return alphabet[i];
+            }
+            let idx = 1;
+            while (used.has('P' + idx)) idx++;
+            return 'P' + idx;
+        }
+
+        function saveGeoHistory() {
+            geoHistory.push(JSON.stringify({
+                points: geoPoints,
+                segments: geoSegments,
+                parallelLines: geoParallelLines
+            }));
+            if (geoHistory.length > 40) geoHistory.shift();
+        }
+
+        function undoGeo() {
+            if (geoHistory.length === 0) {
+                geoPoints = [];
+                geoSegments = [];
+                geoParallelLines = [];
+            } else {
+                const prev = JSON.parse(geoHistory.pop());
+                geoPoints = prev.points || [];
+                geoSegments = prev.segments || [];
+                geoParallelLines = prev.parallelLines || [];
+            }
+            selectedPointForTool = null;
+            selectedSegmentForParallel = null;
+            updateGeoComponentsList();
+            updateCalcDisplay();
+            drawGeometry();
+        }
+
+        function startGeometryWorkspace() {
+            document.getElementById('view-courses')?.classList.add('hidden');
+            document.getElementById('view-geometry')?.classList.remove('hidden');
+
+            geoCanvas = document.getElementById('geo-canvas');
+            if (geoCanvas) {
+                geoCtx = geoCanvas.getContext('2d');
+                resizeGeoCanvas();
+            }
+            updateRightActionButtons();
+            updateMistakeBadge();
+            renderMath(document.getElementById('view-geometry'));
+        }
+
+        function exitGeometryWorkspace() {
+            document.getElementById('view-geometry')?.classList.add('hidden');
+            document.getElementById('view-courses')?.classList.remove('hidden');
+        }
+
+        function resizeGeoCanvas() {
+            if (!geoCanvas) return;
+            const container = document.getElementById('geo-canvas-container');
+            if (!container) return;
+            const rect = container.getBoundingClientRect();
+            const w = Math.max(300, Math.floor(rect.width));
+            const h = Math.max(320, Math.floor(rect.height));
+            if (geoCanvas.width !== w || geoCanvas.height !== h) {
+                geoCanvas.width = w;
+                geoCanvas.height = h;
+            }
+            drawGeometry();
+        }
+
+        function updateRightActionButtons() {
+            const tab1Box = document.getElementById('geo-tab1-actions');
+            const tab2Box = document.getElementById('geo-tab2-actions');
+            const tab3Box = document.getElementById('geo-tab3-actions');
+
+            tab1Box?.classList.add('hidden');
+            tab2Box?.classList.add('hidden');
+            tab3Box?.classList.add('hidden');
+
+            if (geoActiveTab === 1) tab1Box?.classList.remove('hidden');
+            else if (geoActiveTab === 2) tab2Box?.classList.remove('hidden');
+            else if (geoActiveTab === 3) tab3Box?.classList.remove('hidden');
+
+            [1, 2, 3].forEach(t => {
+                const tabBtn = document.getElementById(`geo-tab-${t}`);
+                if (!tabBtn) return;
+                if (t === geoActiveTab) {
+                    tabBtn.classList.add('bg-pink-500', 'text-white', 'shadow');
+                    tabBtn.classList.remove('text-muted');
+                } else {
+                    tabBtn.classList.remove('bg-pink-500', 'text-white', 'shadow');
+                    tabBtn.classList.add('text-muted');
+                }
+            });
+        }
+
+        function trySwitchGeoTab(tabNum) {
+            if (tabNum === 2 && !geoUnlockedTab2) {
+                showModal('Chưa mở khóa', 'Em hãy hoàn thành Luyện tập 2 ở mục "1. Đoạn thẳng tỉ lệ" để mở khóa mục "2. Định lí Thalès" nhé!', 'warning');
+                return;
+            }
+            if (tabNum === 3 && !geoUnlockedTab3) {
+                showModal('Chưa mở khóa', 'Em hãy hoàn thành Luyện tập 3 ở mục "2. Định lí Thalès" để mở khóa mục "3. Định lí Thalès đảo" nhé!', 'warning');
+                return;
+            }
+            geoActiveTab = tabNum;
+            updateRightActionButtons();
+        }
+
+        function setGeoTool(tool) {
+            geoTool = tool;
+            selectedPointForTool = null;
+            selectedSegmentForParallel = null;
+            document.querySelectorAll('.geo-tool-btn').forEach(btn => {
+                if (btn.dataset.tool === tool) {
+                    btn.classList.add('bg-pink-500', 'text-white', 'shadow');
+                } else {
+                    btn.classList.remove('bg-pink-500', 'text-white', 'shadow');
+                }
+            });
+            drawGeometry();
+        }
+
+        function getSegmentLength(seg) {
+            const p1 = geoPoints.find(p => p.id === seg.p1Id);
+            const p2 = geoPoints.find(p => p.id === seg.p2Id);
+            if (!p1 || !p2) return 0;
+            const distUnits = Math.hypot(p2.x - p1.x, p2.y - p1.y) / GRID_STEP;
+            return geoUnit === 'cm' ? distUnits * 2 : distUnits;
+        }
+
+        function formatGeoNumber(val) {
+            if (Math.abs(val - Math.round(val)) < 1e-3) return String(Math.round(val));
+            return val.toFixed(2).replace(/\.?0+$/, '');
+        }
+
+        function toggleGeoLength() {
+            geoShowLengths = !geoShowLengths;
+            geoSegments.forEach(s => { s.hideLength = !geoShowLengths; });
+            const lbl = document.getElementById('geo-length-label');
+            if (lbl) lbl.textContent = geoShowLengths ? 'Đang hiện độ dài' : 'Đang ẩn độ dài';
+            drawGeometry();
+        }
+
+        function toggleGeoUnit() {
+            geoUnit = geoUnit === 'unit' ? 'cm' : 'unit';
+            const lbl = document.getElementById('geo-unit-label');
+            if (lbl) lbl.textContent = geoUnit === 'unit' ? 'Đơn vị: Ô (đv)' : 'Đơn vị: cm';
+            updateCalcDisplay();
+            drawGeometry();
+        }
+
+        function findPointAt(x, y, radius = 14) {
+            return geoPoints.find(p => Math.hypot(p.x - x, p.y - y) <= radius) || null;
+        }
+
+        function distToSegment(px, py, x1, y1, x2, y2) {
+            const dx = x2 - x1;
+            const dy = y2 - y1;
+            const lenSq = dx * dx + dy * dy;
+            if (lenSq === 0) return Math.hypot(px - x1, py - y1);
+            let t = ((px - x1) * dx + (py - y1) * dy) / lenSq;
+            t = Math.max(0, Math.min(1, t));
+            const projX = x1 + t * dx;
+            const projY = y1 + t * dy;
+            return Math.hypot(px - projX, py - projY);
+        }
+
+        function projectPointOnSegment(px, py, seg) {
+            const p1 = geoPoints.find(p => p.id === seg.p1Id);
+            const p2 = geoPoints.find(p => p.id === seg.p2Id);
+            if (!p1 || !p2) return null;
+            const dx = p2.x - p1.x;
+            const dy = p2.y - p1.y;
+            const lenSq = dx * dx + dy * dy;
+            if (lenSq === 0) return { x: p1.x, y: p1.y, t: 0 };
+            let t = ((px - p1.x) * dx + (py - p1.y) * dy) / lenSq;
+            t = Math.max(0.02, Math.min(0.98, t));
+            return { x: p1.x + t * dx, y: p1.y + t * dy, t };
+        }
+
+        function getParallelLinePoints(pl) {
+            const p1 = geoPoints.find(p => p.id === pl.p1Id);
+            const p2 = geoPoints.find(p => p.id === pl.p2Id);
+            const pt = geoPoints.find(p => p.id === pl.throughPointId);
+            if (!p1 || !p2 || !pt) return null;
+            const dx = p2.x - p1.x;
+            const dy = p2.y - p1.y;
+            const len = Math.hypot(dx, dy);
+            if (len === 0) return null;
+            const ux = dx / len;
+            const uy = dy / len;
+            const far = 3000;
+            return {
+                x1: pt.x - ux * far,
+                y1: pt.y - uy * far,
+                x2: pt.x + ux * far,
+                y2: pt.y + uy * far,
+                ux,
+                uy,
+                pt
+            };
+        }
+
+        function projectPointOnParallelLine(px, py, pl) {
+            const line = getParallelLinePoints(pl);
+            if (!line) return null;
+            const t = (px - line.pt.x) * line.ux + (py - line.pt.y) * line.uy;
+            return { x: line.pt.x + t * line.ux, y: line.pt.y + t * line.uy };
+        }
+
+        function findSegmentAt(x, y, tolerance = 10) {
+            for (const seg of geoSegments) {
+                const p1 = geoPoints.find(p => p.id === seg.p1Id);
+                const p2 = geoPoints.find(p => p.id === seg.p2Id);
+                if (!p1 || !p2) continue;
+                if (distToSegment(x, y, p1.x, p1.y, p2.x, p2.y) <= tolerance) {
+                    return seg;
+                }
+            }
+            return null;
+        }
+
+        function findSegmentForLengthToggle(x, y) {
+            for (const seg of geoSegments) {
+                const p1 = geoPoints.find(p => p.id === seg.p1Id);
+                const p2 = geoPoints.find(p => p.id === seg.p2Id);
+                if (!p1 || !p2) continue;
+                const mx = (p1.x + p2.x) / 2;
+                const my = (p1.y + p2.y) / 2 - 12;
+                if (Math.hypot(x - mx, y - my) <= 26 || distToSegment(x, y, p1.x, p1.y, p2.x, p2.y) <= 10) {
+                    return seg;
+                }
+            }
+            return null;
+        }
+
+        function findParallelLineAt(x, y, tolerance = 10) {
+            for (const pl of geoParallelLines) {
+                const line = getParallelLinePoints(pl);
+                if (!line) continue;
+                if (distToSegment(x, y, line.x1, line.y1, line.x2, line.y2) <= tolerance) {
+                    return pl;
+                }
+            }
+            return null;
+        }
+
+        function computeLineLineIntersection(x1, y1, x2, y2, x3, y3, x4, y4) {
+            const denom = (x1 - x2) * (y3 - y4) - (y1 - y2) * (x3 - x4);
+            if (Math.abs(denom) < 1e-6) return null;
+            const px = ((x1 * y2 - y1 * x2) * (x3 - x4) - (x1 - x2) * (x3 * y4 - y3 * x4)) / denom;
+            const py = ((x1 * y2 - y1 * x2) * (y3 - y4) - (y1 - y2) * (x3 * y4 - y3 * x4)) / denom;
+            return { x: px, y: py };
+        }
+
+        function snapToGrid(x, y) {
+            const sx = Math.round(x / GRID_STEP) * GRID_STEP;
+            const sy = Math.round(y / GRID_STEP) * GRID_STEP;
+            if (Math.hypot(x - sx, y - sy) <= 12) {
+                return { x: sx, y: sy };
+            }
+            return { x, y };
+        }
+
+        function getCanvasCoords(event) {
+            const rect = geoCanvas.getBoundingClientRect();
+            const clientX = event.touches ? event.touches[0].clientX : event.clientX;
+            const clientY = event.touches ? event.touches[0].clientY : event.clientY;
+            return {
+                x: clientX - rect.left,
+                y: clientY - rect.top
+            };
+        }
+
+        function getOrCreatePointAt(x, y, constraint = null) {
+            const existing = findPointAt(x, y, 12);
+            if (existing) return existing;
+            const snapped = constraint ? { x, y } : snapToGrid(x, y);
+            const pt = {
+                id: 'pt_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                label: getNextPointLabel(),
+                x: snapped.x,
+                y: snapped.y,
+                constraint
+            };
+            geoPoints.push(pt);
+            return pt;
+        }
+
+        function updateConstrainedPoints() {
+            geoPoints.forEach(pt => {
+                if (!pt.constraint) return;
+                if (pt.constraint.type === 'segment') {
+                    const seg = geoSegments.find(s => s.id === pt.constraint.segId);
+                    if (seg) {
+                        const p1 = geoPoints.find(p => p.id === seg.p1Id);
+                        const p2 = geoPoints.find(p => p.id === seg.p2Id);
+                        if (p1 && p2) {
+                            const t = pt.constraint.t ?? 0.5;
+                            pt.x = p1.x + t * (p2.x - p1.x);
+                            pt.y = p1.y + t * (p2.y - p1.y);
+                        }
+                    }
+                } else if (pt.constraint.type === 'intersect_seg_parallel') {
+                    const seg = geoSegments.find(s => s.id === pt.constraint.segId);
+                    const pl = geoParallelLines.find(l => l.id === pt.constraint.parallelId);
+                    if (seg && pl) {
+                        const p1 = geoPoints.find(p => p.id === seg.p1Id);
+                        const p2 = geoPoints.find(p => p.id === seg.p2Id);
+                        const line = getParallelLinePoints(pl);
+                        if (p1 && p2 && line) {
+                            const inter = computeLineLineIntersection(p1.x, p1.y, p2.x, p2.y, line.x1, line.y1, line.x2, line.y2);
+                            if (inter) {
+                                pt.x = inter.x;
+                                pt.y = inter.y;
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        function handleGeoPointerDown(event) {
+            if (!geoCanvas) return;
+            const { x, y } = getCanvasCoords(event);
+
+            if (geoTool === 'SELECT') {
+                const pt = findPointAt(x, y, 15);
+                if (pt) {
+                    saveGeoHistory();
+                    draggingPoint = pt;
+                    return;
+                }
+                const seg = findSegmentAt(x, y, 10);
+                if (seg && document.getElementById('geo-calc-panel') && !document.getElementById('geo-calc-panel').classList.contains('hidden')) {
+                    assignSegmentToCalc(seg);
+                }
+            } else if (geoTool === 'POINT') {
+                saveGeoHistory();
+                const seg = findSegmentAt(x, y, 10);
+                if (seg) {
+                    const proj = projectPointOnSegment(x, y, seg);
+                    getOrCreatePointAt(proj.x, proj.y, { type: 'segment', segId: seg.id, t: proj.t });
+                } else {
+                    const pl = findParallelLineAt(x, y, 10);
+                    if (pl) {
+                        const proj = projectPointOnParallelLine(x, y, pl);
+                        getOrCreatePointAt(proj.x, proj.y, { type: 'parallel', parallelId: pl.id });
+                    } else {
+                        getOrCreatePointAt(x, y, null);
+                    }
+                }
+                updateGeoComponentsList();
+                drawGeometry();
+            } else if (geoTool === 'SEGMENT') {
+                let pt = findPointAt(x, y, 14);
+                if (!pt) {
+                    saveGeoHistory();
+                    const seg = findSegmentAt(x, y, 10);
+                    if (seg) {
+                        const proj = projectPointOnSegment(x, y, seg);
+                        pt = getOrCreatePointAt(proj.x, proj.y, { type: 'segment', segId: seg.id, t: proj.t });
+                    } else {
+                        pt = getOrCreatePointAt(x, y, null);
+                    }
+                }
+                if (!selectedPointForTool) {
+                    selectedPointForTool = pt;
+                } else if (selectedPointForTool.id !== pt.id) {
+                    saveGeoHistory();
+                    const exists = geoSegments.some(s =>
+                        (s.p1Id === selectedPointForTool.id && s.p2Id === pt.id) ||
+                        (s.p1Id === pt.id && s.p2Id === selectedPointForTool.id)
+                    );
+                    if (!exists) {
+                        geoSegments.push({
+                            id: 'seg_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                            p1Id: selectedPointForTool.id,
+                            p2Id: pt.id,
+                            hideLength: !geoShowLengths
+                        });
+                    }
+                    selectedPointForTool = null;
+                }
+                updateGeoComponentsList();
+                drawGeometry();
+            } else if (geoTool === 'PARALLEL') {
+                const seg = findSegmentAt(x, y, 12);
+                const pt = findPointAt(x, y, 14);
+                if (!selectedSegmentForParallel) {
+                    if (seg) {
+                        selectedSegmentForParallel = seg;
+                        drawGeometry();
+                    }
+                } else {
+                    let targetPt = pt;
+                    if (!targetPt) {
+                        saveGeoHistory();
+                        const onSeg = findSegmentAt(x, y, 10);
+                        if (onSeg && onSeg.id !== selectedSegmentForParallel.id) {
+                            const proj = projectPointOnSegment(x, y, onSeg);
+                            targetPt = getOrCreatePointAt(proj.x, proj.y, { type: 'segment', segId: onSeg.id, t: proj.t });
+                        } else {
+                            targetPt = getOrCreatePointAt(x, y, null);
+                        }
+                    } else {
+                        saveGeoHistory();
+                    }
+                    // Tạo đường thẳng song song dài vô hạn đi qua targetPt và song song với selectedSegmentForParallel (không tự thêm điểm thừa trên đường thẳng)
+                    geoParallelLines.push({
+                        id: 'par_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                        p1Id: selectedSegmentForParallel.p1Id,
+                        p2Id: selectedSegmentForParallel.p2Id,
+                        throughPointId: targetPt.id
+                    });
+                    selectedSegmentForParallel = null;
+                    updateGeoComponentsList();
+                    drawGeometry();
+                }
+            } else if (geoTool === 'INTERSECT') {
+                const seg = findSegmentAt(x, y, 12);
+                const pl = findParallelLineAt(x, y, 12);
+                if (seg && pl) {
+                    const p1 = geoPoints.find(p => p.id === seg.p1Id);
+                    const p2 = geoPoints.find(p => p.id === seg.p2Id);
+                    const line = getParallelLinePoints(pl);
+                    if (p1 && p2 && line) {
+                        const inter = computeLineLineIntersection(p1.x, p1.y, p2.x, p2.y, line.x1, line.y1, line.x2, line.y2);
+                        if (inter) {
+                            saveGeoHistory();
+                            getOrCreatePointAt(inter.x, inter.y, {
+                                type: 'intersect_seg_parallel',
+                                segId: seg.id,
+                                parallelId: pl.id
+                            });
+                            updateGeoComponentsList();
+                            drawGeometry();
+                        }
+                    }
+                }
+            } else if (geoTool === 'DELETE') {
+                const pt = findPointAt(x, y, 14);
+                if (pt) {
+                    saveGeoHistory();
+                    geoPoints = geoPoints.filter(p => p.id !== pt.id);
+                    geoSegments = geoSegments.filter(s => s.p1Id !== pt.id && s.p2Id !== pt.id);
+                    geoParallelLines = geoParallelLines.filter(l => l.p1Id !== pt.id && l.p2Id !== pt.id && l.throughPointId !== pt.id);
+                    updateGeoComponentsList();
+                    updateCalcDisplay();
+                    drawGeometry();
+                    return;
+                }
+                const seg = findSegmentAt(x, y, 10);
+                if (seg) {
+                    saveGeoHistory();
+                    geoSegments = geoSegments.filter(s => s.id !== seg.id);
+                    geoParallelLines = geoParallelLines.filter(l => !(l.p1Id === seg.p1Id && l.p2Id === seg.p2Id));
+                    updateGeoComponentsList();
+                    updateCalcDisplay();
+                    drawGeometry();
+                    return;
+                }
+                const pl = findParallelLineAt(x, y, 10);
+                if (pl) {
+                    saveGeoHistory();
+                    geoParallelLines = geoParallelLines.filter(l => l.id !== pl.id);
+                    updateGeoComponentsList();
+                    drawGeometry();
+                }
+            }
+        }
+
+        function handleGeoPointerMove(event) {
+            if (!geoCanvas) return;
+            const { x, y } = getCanvasCoords(event);
+            hoverPoint = findPointAt(x, y, 14);
+
+            if (draggingPoint) {
+                if (draggingPoint.constraint && draggingPoint.constraint.type === 'segment') {
+                    const seg = geoSegments.find(s => s.id === draggingPoint.constraint.segId);
+                    if (seg) {
+                        const proj = projectPointOnSegment(x, y, seg);
+                        if (proj) {
+                            draggingPoint.x = proj.x;
+                            draggingPoint.y = proj.y;
+                            draggingPoint.constraint.t = proj.t;
+                        }
+                    }
+                } else if (!draggingPoint.constraint) {
+                    const snapped = snapToGrid(x, y);
+                    draggingPoint.x = snapped.x;
+                    draggingPoint.y = snapped.y;
+                }
+                updateConstrainedPoints();
+                updateCalcDisplay();
+                drawGeometry();
+            }
+        }
+
+        function handleGeoPointerUp() {
+            draggingPoint = null;
+        }
+
+        function handleGeoDoubleClick(event) {
+            if (!geoCanvas) return;
+            const { x, y } = getCanvasCoords(event);
+
+            const pt = findPointAt(x, y, 15);
+            if (pt) {
+                renamingPoint = pt;
+                const input = document.getElementById('rename-point-input');
+                if (input) input.value = pt.label;
+                document.getElementById('rename-point-modal')?.classList.remove('hidden');
+                return;
+            }
+
+            const seg = findSegmentForLengthToggle(x, y);
+            if (seg) {
+                seg.hideLength = !seg.hideLength;
+                drawGeometry();
+            }
+        }
+
+        function closeRenameModal() {
+            renamingPoint = null;
+            document.getElementById('rename-point-modal')?.classList.add('hidden');
+        }
+
+        function confirmRenamePoint() {
+            if (!renamingPoint) return;
+            const val = document.getElementById('rename-point-input')?.value.trim().toUpperCase();
+            if (val) {
+                saveGeoHistory();
+                renamingPoint.label = val;
+                updateGeoComponentsList();
+                updateCalcDisplay();
+                drawGeometry();
+            }
+            closeRenameModal();
+        }
+
+        function drawGeometry() {
+            if (!geoCanvas || !geoCtx) return;
+            const w = geoCanvas.width;
+            const h = geoCanvas.height;
+            const isDark = currentTheme === 'dark';
+
+            // Nền đặc (solid) cho cả giao diện sáng và giao diện tối
+            geoCtx.fillStyle = isDark ? '#0f172a' : '#ffffff';
+            geoCtx.fillRect(0, 0, w, h);
+
+            // Vẽ lưới ô vuông
+            geoCtx.strokeStyle = isDark ? 'rgba(148, 163, 184, 0.16)' : 'rgba(148, 163, 184, 0.28)';
+            geoCtx.lineWidth = 1;
+            for (let x = 0; x <= w; x += GRID_STEP) {
+                geoCtx.beginPath();
+                geoCtx.moveTo(x, 0);
+                geoCtx.lineTo(x, h);
+                geoCtx.stroke();
+            }
+            for (let y = 0; y <= h; y += GRID_STEP) {
+                geoCtx.beginPath();
+                geoCtx.moveTo(0, y);
+                geoCtx.lineTo(w, y);
+                geoCtx.stroke();
+            }
+
+            // Vẽ đường thẳng song song dài vô hạn
+            geoParallelLines.forEach(pl => {
+                const line = getParallelLinePoints(pl);
+                if (!line) return;
+                geoCtx.save();
+                geoCtx.strokeStyle = isDark ? '#38bdf8' : '#0284c7';
+                geoCtx.lineWidth = 2;
+                geoCtx.setLineDash([8, 6]);
+                geoCtx.beginPath();
+                geoCtx.moveTo(line.x1, line.y1);
+                geoCtx.lineTo(line.x2, line.y2);
+                geoCtx.stroke();
+                geoCtx.restore();
+            });
+
+            // Vẽ các đoạn thẳng
+            geoSegments.forEach(seg => {
+                const p1 = geoPoints.find(p => p.id === seg.p1Id);
+                const p2 = geoPoints.find(p => p.id === seg.p2Id);
+                if (!p1 || !p2) return;
+
+                const isSelectedPar = selectedSegmentForParallel && selectedSegmentForParallel.id === seg.id;
+                geoCtx.strokeStyle = isSelectedPar ? '#f59e0b' : (isDark ? '#f472b6' : '#db2777');
+                geoCtx.lineWidth = isSelectedPar ? 3.5 : 2.5;
+                geoCtx.beginPath();
+                geoCtx.moveTo(p1.x, p1.y);
+                geoCtx.lineTo(p2.x, p2.y);
+                geoCtx.stroke();
+
+                if (!seg.hideLength) {
+                    const lenVal = formatGeoNumber(getSegmentLength(seg));
+                    const unitSuffix = geoUnit === 'cm' ? ' cm' : ' đv';
+                    const mx = (p1.x + p2.x) / 2;
+                    const my = (p1.y + p2.y) / 2 - 10;
+                    geoCtx.font = 'bold 12px Inter, sans-serif';
+                    geoCtx.fillStyle = isDark ? '#e2e8f0' : '#1e293b';
+                    geoCtx.textAlign = 'center';
+                    geoCtx.fillText(`${lenVal}${unitSuffix}`, mx, my);
+                }
+            });
+
+            // Vẽ các điểm
+            geoPoints.forEach(pt => {
+                const isSelected = (selectedPointForTool && selectedPointForTool.id === pt.id) || (hoverPoint && hoverPoint.id === pt.id);
+                geoCtx.beginPath();
+                geoCtx.arc(pt.x, pt.y, isSelected ? 7 : 5, 0, Math.PI * 2);
+                geoCtx.fillStyle = isSelected ? '#f59e0b' : '#ec4899';
+                geoCtx.fill();
+                geoCtx.lineWidth = 2;
+                geoCtx.strokeStyle = isDark ? '#0f172a' : '#ffffff';
+                geoCtx.stroke();
+
+                geoCtx.font = 'bold 13px Inter, sans-serif';
+                geoCtx.fillStyle = isDark ? '#f8fafc' : '#0f172a';
+                geoCtx.textAlign = 'left';
+                geoCtx.fillText(pt.label, pt.x + 9, pt.y - 8);
+            });
+        }
+
+        function toggleGeoComponents() {
+            const panel = document.getElementById('geo-components-panel');
+            panel?.classList.toggle('hidden');
+            updateGeoComponentsList();
+        }
+
+        function updateGeoComponentsList() {
+            const list = document.getElementById('geo-components-list');
+            if (!list) return;
+            const items = [];
+            geoPoints.forEach(p => items.push(`<div class="py-1 border-b border-theme">Điểm <b>${escapeHtml(p.label)}</b></div>`));
+            geoSegments.forEach(s => {
+                const p1 = geoPoints.find(p => p.id === s.p1Id);
+                const p2 = geoPoints.find(p => p.id === s.p2Id);
+                if (p1 && p2) {
+                    items.push(`<div class="py-1 border-b border-theme">Đoạn thẳng <b>${escapeHtml(p1.label + p2.label)}</b> = ${formatGeoNumber(getSegmentLength(s))} ${geoUnit === 'cm' ? 'cm' : 'đv'}</div>`);
+                }
+            });
+            geoParallelLines.forEach(l => {
+                const p1 = geoPoints.find(p => p.id === l.p1Id);
+                const p2 = geoPoints.find(p => p.id === l.p2Id);
+                const pt = geoPoints.find(p => p.id === l.throughPointId);
+                if (p1 && p2 && pt) {
+                    items.push(`<div class="py-1 border-b border-theme text-sky-600">Đường thẳng qua <b>${escapeHtml(pt.label)}</b> // <b>${escapeHtml(p1.label + p2.label)}</b></div>`);
+                }
+            });
+            list.innerHTML = items.length ? items.join('') : '<p class="text-muted">Chưa có đối tượng nào.</p>';
+        }
+
+        // ==========================================
+        // HỘP TÍNH TOÁN ĐOẠN THẲNG (1 CẶP & 2 CẶP)
+        // ==========================================
+        function toggleGeoCalc() {
+            const panel = document.getElementById('geo-calc-panel');
+            panel?.classList.toggle('hidden');
+            updateCalcDisplay();
+        }
+
+        function setCalcMode(mode) {
+            calcMode = mode;
+            const ui1 = document.getElementById('calc-1pair-ui');
+            const ui2 = document.getElementById('calc-2pair-ui');
+            if (mode === '1pair') {
+                ui1?.classList.remove('hidden');
+                ui2?.classList.add('hidden');
+            } else {
+                ui1?.classList.add('hidden');
+                ui2?.classList.remove('hidden');
+            }
+            updateCalcDisplay();
+        }
+
+        function handleCalcBoxClick(boxKey) {
+            calcActiveBox = boxKey;
+            updateCalcDisplay();
+        }
+
+        function assignSegmentToCalc(seg) {
+            if (calcMode === '1pair') {
+                if (calcActiveBox === 'box2') calcBox2Seg = seg.id;
+                else calcBox1Seg = seg.id;
+            } else {
+                if (calcActiveBox === 'a2') calc2A2 = seg.id;
+                else if (calcActiveBox === 'b1') calc2B1 = seg.id;
+                else if (calcActiveBox === 'b2') calc2B2 = seg.id;
+                else calc2A1 = seg.id;
+            }
+            updateCalcDisplay();
+        }
+
+        function addCalcToken(token) {
+            if (['+', '-', '*', '/'].includes(token)) {
+                calcOp = token;
+            } else {
+                const seg = geoSegments.find(s => {
+                    const p1 = geoPoints.find(p => p.id === s.p1Id);
+                    const p2 = geoPoints.find(p => p.id === s.p2Id);
+                    const name = p1 && p2 ? (p1.label + p2.label).toUpperCase() : '';
+                    const rev = p1 && p2 ? (p2.label + p1.label).toUpperCase() : '';
+                    return name === token.toUpperCase() || rev === token.toUpperCase();
+                });
+                if (seg) assignSegmentToCalc(seg);
+            }
+            updateCalcDisplay();
+        }
+
+        function delCalcToken() {
+            if (calcMode === '1pair') {
+                if (calcActiveBox === 'box2') calcBox2Seg = null;
+                else calcBox1Seg = null;
+            } else {
+                if (calcActiveBox === 'a1') calc2A1 = null;
+                else if (calcActiveBox === 'a2') calc2A2 = null;
+                else if (calcActiveBox === 'b1') calc2B1 = null;
+                else if (calcActiveBox === 'b2') calc2B2 = null;
+            }
+            updateCalcDisplay();
+        }
+
+        function getSegLabelAndVal(segId) {
+            const seg = geoSegments.find(s => s.id === segId);
+            if (!seg) return null;
+            const p1 = geoPoints.find(p => p.id === seg.p1Id);
+            const p2 = geoPoints.find(p => p.id === seg.p2Id);
+            if (!p1 || !p2) return null;
+            return { label: p1.label + p2.label, val: getSegmentLength(seg) };
+        }
+
+        function updateCalcDisplay() {
+            const s1 = getSegLabelAndVal(calcBox1Seg);
+            const s2 = getSegLabelAndVal(calcBox2Seg);
+            const b1El = document.getElementById('calc-box-1');
+            const b2El = document.getElementById('calc-box-2');
+            const opEl = document.getElementById('calc-op-display');
+            const res1El = document.getElementById('calc-result-1');
+
+            if (b1El) b1El.textContent = s1 ? `${s1.label} (${formatGeoNumber(s1.val)})` : 'Chọn đoạn 1';
+            if (b2El) b2El.textContent = s2 ? `${s2.label} (${formatGeoNumber(s2.val)})` : 'Chọn đoạn 2';
+            if (opEl) opEl.textContent = calcOp === '*' ? '×' : calcOp === '/' ? ':' : calcOp;
+
+            if (res1El) {
+                if (s1 && s2) {
+                    let ans = 0;
+                    if (calcOp === '+') ans = s1.val + s2.val;
+                    else if (calcOp === '-') ans = s1.val - s2.val;
+                    else if (calcOp === '*') ans = s1.val * s2.val;
+                    else ans = s2.val !== 0 ? s1.val / s2.val : 0;
+                    res1El.textContent = `Kết quả: ${formatGeoNumber(ans)}`;
+                } else {
+                    res1El.textContent = 'Bấm vào ô trống rồi chọn đoạn thẳng trên hình';
+                }
+            }
+
+            const a1 = getSegLabelAndVal(calc2A1);
+            const a2 = getSegLabelAndVal(calc2A2);
+            const b1 = getSegLabelAndVal(calc2B1);
+            const b2 = getSegLabelAndVal(calc2B2);
+            if (document.getElementById('calc-2pair-a1')) document.getElementById('calc-2pair-a1').textContent = a1 ? a1.label : 'Đoạn 1';
+            if (document.getElementById('calc-2pair-a2')) document.getElementById('calc-2pair-a2').textContent = a2 ? a2.label : 'Đoạn 2';
+            if (document.getElementById('calc-2pair-b1')) document.getElementById('calc-2pair-b1').textContent = b1 ? b1.label : 'Đoạn 3';
+            if (document.getElementById('calc-2pair-b2')) document.getElementById('calc-2pair-b2').textContent = b2 ? b2.label : 'Đoạn 4';
+
+            const r2a = document.getElementById('calc-result-2a');
+            const r2b = document.getElementById('calc-result-2b');
+            if (r2a) r2a.textContent = a1 && a2 && a2.val !== 0 ? `= ${formatGeoNumber(a1.val / a2.val)}` : '= ?';
+            if (r2b) r2b.textContent = b1 && b2 && b2.val !== 0 ? `= ${formatGeoNumber(b1.val / b2.val)}` : '= ?';
+        }
+
+        // ==========================================
+        // KIỂM TRA NHIỆM VỤ, CÂU HỎI, LUYỆN TẬP & PHÁO HOA
+        // ==========================================
+        function findNamedSegmentLength(nameA, nameB) {
+            const target1 = (nameA + nameB).toUpperCase();
+            const target2 = (nameB + nameA).toUpperCase();
+            for (const seg of geoSegments) {
+                const p1 = geoPoints.find(p => p.id === seg.p1Id);
+                const p2 = geoPoints.find(p => p.id === seg.p2Id);
+                if (!p1 || !p2) continue;
+                const lbl = (p1.label + p2.label).toUpperCase();
+                if (lbl === target1 || lbl === target2) {
+                    return Math.hypot(p2.x - p1.x, p2.y - p1.y) / GRID_STEP;
+                }
+            }
+            return null;
+        }
+
+        function saveGeometryAndShowBubble() {
+            if (geoActiveTab === 1) {
+                const lenAB = findNamedSegmentLength('A', 'B');
+                const lenCD = findNamedSegmentLength('C', 'D');
+                if (lenAB === null || lenCD === null || Math.abs(lenAB - 6) > 0.25 || Math.abs(lenCD - 4) > 0.25) {
+                    recordMistake(
+                        'Nhiệm vụ 1 (Vẽ AB = 6 đv, CD = 4 đv)',
+                        `AB = ${lenAB !== null ? formatGeoNumber(lenAB) : 'chưa có'}, CD = ${lenCD !== null ? formatGeoNumber(lenCD) : 'chưa có'}`,
+                        'Độ dài đoạn thẳng AB phải bằng 6 đơn vị và CD phải bằng 4 đơn vị.'
+                    );
+                    showModal('Chưa đúng yêu cầu hình vẽ', 'Em hãy kiểm tra lại: cần vẽ đoạn thẳng <b>AB = 6 đơn vị</b> và <b>CD = 4 đơn vị</b> nhé!', 'warning');
+                    return;
+                }
+                document.getElementById('btn-geo-q1')?.classList.remove('hidden');
+                showModal('Lưu hình thành công!', 'Tuyệt vời! Em đã vẽ đúng hai đoạn thẳng AB = 6 đơn vị và CD = 4 đơn vị. Hãy bấm vào <b>"Câu hỏi 1"</b> ở góc phải màn hình để tiếp tục nhé!', 'success');
+            } else if (geoActiveTab === 2) {
+                const hasTri = findNamedSegmentLength('A', 'B') !== null && findNamedSegmentLength('B', 'C') !== null && findNamedSegmentLength('A', 'C') !== null;
+                const hasDE = geoParallelLines.length > 0 || findNamedSegmentLength('D', 'E') !== null;
+                if (!hasTri || !hasDE) {
+                    recordMistake(
+                        'Nhiệm vụ 2 (Vẽ △ABC có DE // BC)',
+                        `Tam giác ABC: ${hasTri ? 'có' : 'thiếu'}, DE // BC: ${hasDE ? 'có' : 'thiếu'}`,
+                        'Cần vẽ đủ tam giác ABC và đường thẳng song song BC đi qua D, E thuộc AB, AC.'
+                    );
+                    showModal('Kiểm tra lại hình vẽ', 'Em hãy vẽ đầy đủ tam giác <b>ABC</b> và lấy <b>D ∈ AB, E ∈ AC</b> sao cho <b>DE // BC</b> trước khi lưu nhé!', 'warning');
+                    return;
+                }
+                document.getElementById('btn-geo-q3')?.classList.remove('hidden');
+                showModal('Lưu hình thành công!', 'Chính xác! Nút <b>"Câu hỏi 3"</b> đã xuất hiện bên dưới Nhiệm vụ 2. Em hãy bấm vào để khám phá Định lí Thalès nhé!', 'success');
+            } else {
+                showModal('Đã lưu hình vẽ', 'Hình vẽ của em đã được lưu trên bảng tọa độ.', 'success');
+            }
+        }
+
+        function openGeoTaskModal() { document.getElementById('geo-task-modal')?.classList.remove('hidden'); }
+        function closeGeoTaskModal() { document.getElementById('geo-task-modal')?.classList.add('hidden'); }
+
+        function showGeoQuestion1() { document.getElementById('geo-q1-bubble')?.classList.remove('hidden'); }
+        function closeGeoBubble() { document.getElementById('geo-q1-bubble')?.classList.add('hidden'); }
+        function showQ1AnswerForm() { document.getElementById('q1-answer-area')?.classList.remove('hidden'); }
+
+        function checkQ1Answers() {
+            const raw = document.getElementById('q1-ans-div')?.value || '';
+            const norm = stripVietnameseDiacritics(raw);
+            if (!norm) {
+                showModal('Chưa nhập câu trả lời', 'Em hãy nhập câu trả lời vào ô trống nhé!', 'warning');
+                return;
+            }
+            const ok = norm.includes('khong doi') || norm.includes('khong thay doi') || norm.includes('van bang') || norm.includes('giong nhau') || norm.includes('bang nhau') || norm.includes('1.5') || norm.includes('1,5') || norm.includes('3/2');
+            if (ok) {
+                closeGeoBubble();
+                document.getElementById('btn-geo-p1')?.classList.remove('hidden');
+                showModal('Chính xác!', 'Khi đổi đơn vị đo thì tỉ số của hai đoạn thẳng <b>không thay đổi</b> (vẫn bằng $\\frac{6}{4} = \\frac{3}{2} = 1,5$). Hãy làm tiếp <b>"Luyện tập 1"</b> nhé!', 'success');
+            } else {
+                recordMistake('Câu hỏi 1 (Tỉ số AB và CD khi đổi đơn vị)', raw, 'Chưa nêu được kết quả tỉ số không thay đổi khi đổi sang cm.');
+                showModal('Chưa chính xác', 'Em hãy dùng chức năng <b>Tính toán</b> (phép chia) và <b>Đổi đơn vị</b> sang cm để kiểm tra xem thương $\\frac{AB}{CD}$ có thay đổi không nhé!', 'error');
+            }
+        }
+
+        function showPractice1() {
+            const m = document.getElementById('geo-practice1-modal');
+            m?.classList.remove('hidden');
+            renderMath(m);
+        }
+        function closePractice1() { document.getElementById('geo-practice1-modal')?.classList.add('hidden'); }
+
+        function checkPractice1Answers() {
+            const ansA = normalizeText(document.getElementById('p1-ans-a')?.value || '').replace(',', '.');
+            const ansB = normalizeText(document.getElementById('p1-ans-b')?.value || '').replace(',', '.');
+            const okA = ansA.includes('3/4') || ansA.includes('0.75') || ansA.includes('3:4');
+            const okB = ansB.includes('3/5') || ansB.includes('0.6') || ansB.includes('3:5');
+
+            if (okA && okB) {
+                closePractice1();
+                document.getElementById('btn-geo-q2')?.classList.remove('hidden');
+                showModal('Xuất sắc!', 'Em đã tính đúng cả hai tỉ số! Nút <b>"Câu hỏi 2"</b> đã mở khóa ở góc phải màn hình.', 'success');
+            } else if (!okA) {
+                recordMistake('Luyện tập 1 - Câu a', ansA, 'Tính sai tỉ số AB/CD với AB = 3 cm, CD = 4 cm.');
+                showModal('Kiểm tra lại câu a', 'Em hãy kiểm tra lại phép tính tỉ số $\\frac{AB}{CD}$ ở câu a nhé!', 'error');
+            } else {
+                recordMistake('Luyện tập 1 - Câu b', ansB, 'Quên đổi cùng đơn vị đo ở câu b (EF = 12 cm, GH = 2 dm).');
+                showModal('Gợi ý câu b', 'Hai đoạn thẳng EF và GH chưa cùng đơn vị đo! Gợi ý: <b>1 dm = 10 cm</b>. Em hãy đổi về cùng đơn vị rồi tính lại nhé!', 'warning');
+            }
+        }
+
+        function showGeoQuestion2() { document.getElementById('geo-q2-bubble')?.classList.remove('hidden'); }
+        function closeGeoQ2Bubble() { document.getElementById('geo-q2-bubble')?.classList.add('hidden'); }
+        function showQ2AnswerForm() { document.getElementById('q2-answer-area')?.classList.remove('hidden'); }
+
+        function checkQ2Answers() {
+            const raw = document.getElementById('q2-ans-input')?.value || '';
+            const norm = stripVietnameseDiacritics(raw);
+            const lenEF = findNamedSegmentLength('E', 'F');
+            const lenGH = findNamedSegmentLength('G', 'H');
+
+            if (lenEF === null || lenGH === null || Math.abs(lenEF - 12) > 0.3 || Math.abs(lenGH - 8) > 0.3) {
+                recordMistake('Câu hỏi 2 (Vẽ thêm EF = 12 đv, GH = 8 đv)', raw, 'Chưa vẽ đúng đoạn thẳng EF = 12 đơn vị và GH = 8 đơn vị.');
+                showModal('Kiểm tra lại hình vẽ', 'Em hãy vẽ thêm đoạn thẳng <b>EF = 12 đơn vị</b> và <b>GH = 8 đơn vị</b> đúng theo yêu cầu rồi thử lại nhé!', 'warning');
+                return;
+            }
+
+            const ok = norm.includes('bang') || norm.includes('giong') || norm.includes('nhu nhau') || norm.includes('=');
+            if (ok) {
+                closeGeoQ2Bubble();
+                document.getElementById('btn-geo-p2')?.classList.remove('hidden');
+                showModal('Chính xác', 'Chính xác! Hai tỉ số $\\frac{AB}{CD}$ và $\\frac{EF}{GH}$ bằng nhau (cùng bằng $1,5$). Hãy bấm vào <b>"Luyện tập 2"</b> bên dưới Câu hỏi 2 để tiếp tục nhé!', 'success');
+            } else {
+                recordMistake('Câu hỏi 2 (So sánh AB/CD và EF/GH)', raw, 'So sánh sai hai tỉ số AB/CD và EF/GH.');
+                showModal('Chưa chính xác', 'Em hãy kiểm tra lại hình vẽ đã vẽ đúng số đo <b>EF = 12 đơn vị, GH = 8 đơn vị</b> chưa và dùng chức năng tính toán 2 cặp đoạn thẳng để so sánh nhé!', 'error');
+            }
+        }
+
+        function showPractice2() {
+            const m = document.getElementById('geo-practice2-modal');
+            m?.classList.remove('hidden');
+            renderMath(m);
+        }
+        function closePractice2() { document.getElementById('geo-practice2-modal')?.classList.add('hidden'); }
+
+        function segTokenVariants(a, b) {
+            const s1 = (a + b).toLowerCase();
+            const s2 = (b + a).toLowerCase();
+            return [s1, s2];
+        }
+
+        function hasProportionText(input, p1a, p1b, p2a, p2b, p3a, p3b, p4a, p4b) {
+            const clean = normalizeText(input).replace(/\s+/g, '').replace(/:/g, '/');
+            const v1 = segTokenVariants(p1a, p1b);
+            const v2 = segTokenVariants(p2a, p2b);
+            const v3 = segTokenVariants(p3a, p3b);
+            const v4 = segTokenVariants(p4a, p4b);
+
+            const leftRatios = [];
+            const rightRatios = [];
+            v1.forEach(x => v2.forEach(y => leftRatios.push(`${x}/${y}`)));
+            v3.forEach(x => v4.forEach(y => rightRatios.push(`${x}/${y}`)));
+
+            for (const l of leftRatios) {
+                for (const r of rightRatios) {
+                    if (clean.includes(`${l}=${r}`) || clean.includes(`${r}=${l}`)) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        function checkPractice2Answers() {
+            const rawA = document.getElementById('p2-ans-a')?.value || '';
+            const rawB = document.getElementById('p2-ans-b')?.value || '';
+            const rawC = document.getElementById('p2-ans-c')?.value || '';
+
+            const normA = stripVietnameseDiacritics(rawA);
+            const normB = stripVietnameseDiacritics(rawB);
+            const normC = stripVietnameseDiacritics(rawC);
+
+            const equalA = (normA.includes('bang') || normA.includes('giong') || normA.includes('=')) && !normA.includes('khong bang');
+            const propA = hasProportionText(rawA, 'M', 'N', 'P', 'Q', 'I', 'J', 'K', 'L');
+            if (!equalA) {
+                recordMistake('Luyện tập 2 - Câu a', rawA, 'So sánh sai tỉ số MN/PQ và IJ/KL.');
+                showModal('Chưa chính xác ở câu a', 'Em hãy tính lại $\\frac{MN}{PQ} = \\frac{1,5}{4,5}$ và $\\frac{IJ}{KL} = \\frac{2}{6}$ để so sánh nhé!', 'error');
+                return;
+            }
+            if (!propA) {
+                recordMistake('Luyện tập 2 - Câu a (Thiếu tỉ lệ thức)', rawA, 'Đã trả lời bằng nhau nhưng chưa viết rõ tỉ lệ thức.');
+                showModal('Nhắc nhở từ Giáo viên', 'Em nhận xét bằng nhau rất đúng, nhưng đề bài yêu cầu <b>viết rõ tỉ lệ thức</b> (ví dụ: <code>MN/PQ = IJ/KL</code>). Em hãy bổ sung tỉ lệ thức vào câu a nhé!', 'warning');
+                return;
+            }
+
+            const notEqualB = normB.includes('khong bang') || normB.includes('ko bang') || normB.includes('khac') || normB.includes('≠') || normB.includes('!=');
+            const saidEqualB = !notEqualB && (normB.includes('bang') || normB.includes('giong') || normB.includes('='));
+            if (!notEqualB || saidEqualB) {
+                recordMistake('Luyện tập 2 - Câu b', rawB, 'So sánh sai câu b (4/3 khác 6/5).');
+                showModal('Chưa chính xác ở câu b', 'Em hãy kiểm tra lại câu b: $\\frac{AB}{CD} = \\frac{4}{3}$ và $\\frac{EF}{GH} = \\frac{6}{5}$ có bằng nhau không nhé!', 'error');
+                return;
+            }
+
+            const equalC = (normC.includes('bang') || normC.includes('giong') || normC.includes('=')) && !normC.includes('khong bang');
+            const propC = hasProportionText(rawC, 'H', 'Q', 'C', 'K', 'B', 'S', 'U', 'L');
+            if (!equalC) {
+                recordMistake('Luyện tập 2 - Câu c (Quên đổi đơn vị)', rawC, 'Kết luận sai câu c do chưa đổi CK = 2 m = 20 dm.');
+                showModal('Gợi ý từ Giáo viên (Câu c)', 'Khoan đã! Ở câu c, đoạn $CK = 2\\text{ m}$ còn các đoạn khác tính theo $\\text{dm}$. Em hãy đổi <b>$1\\text{ m} = 10\\text{ dm}$</b> trước rồi tính lại tỉ số $\\frac{HQ}{CK}$ nhé!', 'warning');
+                return;
+            }
+            if (!propC) {
+                recordMistake('Luyện tập 2 - Câu c (Thiếu tỉ lệ thức)', rawC, 'Đã nhận xét bằng nhau nhưng chưa ghi tỉ lệ thức ở câu c.');
+                showModal('Nhắc nhở từ Giáo viên', 'Đúng rồi, hai tỉ số ở câu c bằng nhau! Em hãy ghi rõ <b>tỉ lệ thức</b> (ví dụ: <code>HQ/CK = BS/UL</code>) vào ô trả lời câu c để hoàn thành nhé!', 'warning');
+                return;
+            }
+
+            closePractice2();
+            geoUnlockedTab2 = true;
+            geoActiveTab = 2;
+            updateRightActionButtons();
+            showModal('Chúc mừng mở khóa Phần 2!', 'Xuất sắc! Em đã hoàn thành toàn bộ bài Luyện tập 2 và mở khóa mục <b>"2. Định lí Thalès"</b>. Em vẫn có thể quay lại mục 1 bất kỳ lúc nào!', 'success');
+        }
+
+        function openGeoTask2Modal() {
+            const m = document.getElementById('geo-task2-modal');
+            m?.classList.remove('hidden');
+            renderMath(m);
+        }
+        function closeGeoTask2Modal() { document.getElementById('geo-task2-modal')?.classList.add('hidden'); }
+
+        function showGeoQuestion3() {
+            const b = document.getElementById('geo-q3-bubble');
+            b?.classList.remove('hidden');
+            document.getElementById('q3-step1-area')?.classList.remove('hidden');
+            document.getElementById('q3-step2-area')?.classList.add('hidden');
+            renderMath(b);
+        }
+        function closeGeoQ3Bubble() { document.getElementById('geo-q3-bubble')?.classList.add('hidden'); }
+
+        function isEqualStatement(str) {
+            const n = stripVietnameseDiacritics(str);
+            return (n.includes('bang') || n.includes('giong') || n.includes('nhu nhau') || n.includes('=')) && !n.includes('khong bang');
+        }
+
+        function checkQ3Step1() {
+            const a = document.getElementById('q3-ans-a')?.value || '';
+            const b = document.getElementById('q3-ans-b')?.value || '';
+            const c = document.getElementById('q3-ans-c')?.value || '';
+            if (isEqualStatement(a) && isEqualStatement(b) && isEqualStatement(c)) {
+                document.getElementById('q3-step1-area')?.classList.add('hidden');
+                document.getElementById('q3-step2-area')?.classList.remove('hidden');
+            } else {
+                recordMistake('Câu hỏi 3 - Bước 1 (So sánh 3 cặp tỉ số)', `a:${a} | b:${b} | c:${c}`, 'Chưa nhận ra cả 3 cặp tỉ số đều bằng nhau.');
+                showModal('Kiểm tra lại', 'Em hãy dùng chức năng <b>Tính toán</b> để kiểm tra lại cả 3 cặp tỉ số a, b, c khi $DE \\parallel BC$ nhé!', 'warning');
+            }
+        }
+
+        function checkQ3Step2() {
+            const ans = document.getElementById('q3-ans-step2')?.value || '';
+            if (isEqualStatement(ans)) {
+                closeGeoQ3Bubble();
+                document.getElementById('emerald-congrats-modal')?.classList.remove('hidden');
+            } else {
+                recordMistake('Câu hỏi 3 - Bước 2 (Kéo thả điểm D)', ans, 'Chưa nhận ra các cặp tỉ số vẫn luôn bằng nhau khi D di chuyển.');
+                showModal('Hãy thử kéo thả điểm D', 'Em hãy dùng công cụ <b>Di chuyển</b>, kéo thả điểm D chạy dọc trên đoạn AB và quan sát kết quả trong hộp Tính toán nhé!', 'warning');
+            }
+        }
+
+        function closeEmeraldModal() {
+            document.getElementById('emerald-congrats-modal')?.classList.add('hidden');
+            openThalesTheoremModal();
+        }
+
+        let fireworksInterval = null;
+        function launchFireworks() {
+            const canvas = document.getElementById('fireworks-canvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            const particles = [];
+            const colors = ['#f43f5e', '#ec4899', '#8b5cf6', '#3b82f6', '#10b981', '#f59e0b'];
+
+            function spawnBurst() {
+                const cx = Math.random() * canvas.width * 0.8 + canvas.width * 0.1;
+                const cy = Math.random() * canvas.height * 0.5 + canvas.height * 0.1;
+                const color = colors[Math.floor(Math.random() * colors.length)];
+                for (let i = 0; i < 42; i++) {
+                    const angle = (Math.PI * 2 * i) / 42;
+                    const speed = 2 + Math.random() * 4;
+                    particles.push({
+                        x: cx,
+                        y: cy,
+                        vx: Math.cos(angle) * speed,
+                        vy: Math.sin(angle) * speed,
+                        alpha: 1,
+                        color
+                    });
+                }
+            }
+
+            spawnBurst();
+            let ticks = 0;
+            if (fireworksInterval) clearInterval(fireworksInterval);
+            fireworksInterval = setInterval(() => {
+                ticks++;
+                if (ticks % 22 === 0) spawnBurst();
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                for (let i = particles.length - 1; i >= 0; i--) {
+                    const p = particles[i];
+                    p.x += p.vx;
+                    p.y += p.vy;
+                    p.vy += 0.05;
+                    p.alpha -= 0.018;
+                    if (p.alpha <= 0) {
+                        particles.splice(i, 1);
+                        continue;
+                    }
+                    ctx.globalAlpha = p.alpha;
+                    ctx.fillStyle = p.color;
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, 3, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.globalAlpha = 1;
+            }, 30);
+        }
+
+        function stopFireworks() {
+            if (fireworksInterval) {
+                clearInterval(fireworksInterval);
+                fireworksInterval = null;
+            }
+            const canvas = document.getElementById('fireworks-canvas');
+            if (canvas) {
+                const ctx = canvas.getContext('2d');
+                ctx?.clearRect(0, 0, canvas.width, canvas.height);
+            }
+        }
+
+        function openThalesTheoremModal() {
+            const m = document.getElementById('thales-theorem-modal');
+            m?.classList.remove('hidden');
+            renderMath(m);
+            launchFireworks();
+        }
+
+        function closeThalesTheoremModal() {
+            stopFireworks();
+            document.getElementById('thales-theorem-modal')?.classList.add('hidden');
+            document.getElementById('btn-geo-p3')?.classList.remove('hidden');
+        }
+
+        function showPractice3() {
+            const m = document.getElementById('geo-practice3-modal');
+            m?.classList.remove('hidden');
+            renderMath(m);
+        }
+        function closePractice3() { document.getElementById('geo-practice3-modal')?.classList.add('hidden'); }
+
+        function sameSegmentName(input, a, b) {
+            const v = normalizeText(input).replace(/\s+/g, '').toUpperCase();
+            return v === (a + b) || v === (b + a);
+        }
+
+        function sameTriangleName(input) {
+            const v = normalizeText(input).replace(/\s+/g, '').toUpperCase();
+            return v.length === 3 && v.includes('A') && v.includes('B') && v.includes('C');
+        }
+
+        function checkPractice3Answers() {
+            const tri = document.getElementById('p3-tri')?.value || '';
+            const p1 = (document.getElementById('p3-p1')?.value || '').trim().toUpperCase();
+            const s1 = document.getElementById('p3-s1')?.value || '';
+            const p2 = (document.getElementById('p3-p2')?.value || '').trim().toUpperCase();
+            const s2 = document.getElementById('p3-s2')?.value || '';
+            const par1 = document.getElementById('p3-par1')?.value || '';
+            const par2 = document.getElementById('p3-par2')?.value || '';
+            const reason = stripVietnameseDiacritics(document.getElementById('p3-reason')?.value || '');
+            const rat1 = normalizeText(document.getElementById('p3-rat1')?.value || '').replace(/\s+/g, '').replace(/:/g, '/').toUpperCase();
+            const rat2 = normalizeText(document.getElementById('p3-rat2')?.value || '').replace(/\s+/g, '').replace(/:/g, '/').toUpperCase();
+            const dbExpr = normalizeText(document.getElementById('p3-db-expr')?.value || '').replace(/\s+/g, '').toUpperCase();
+            const dbVal = normalizeText(document.getElementById('p3-db-val')?.value || '').replace(/\s+/g, '');
+
+            const okTri = sameTriangleName(tri);
+            const okBelongs = (p1 === 'D' && sameSegmentName(s1, 'A', 'B') && p2 === 'E' && sameSegmentName(s2, 'A', 'C')) ||
+                              (p1 === 'E' && sameSegmentName(s1, 'A', 'C') && p2 === 'D' && sameSegmentName(s2, 'A', 'B'));
+            const okPar = (sameSegmentName(par1, 'D', 'E') && sameSegmentName(par2, 'B', 'C')) ||
+                          (sameSegmentName(par1, 'B', 'C') && sameSegmentName(par2, 'D', 'E'));
+            const okReason = reason.includes('gt') || reason.includes('gia thiet');
+
+            const validDirect = (hasProportionText(`${rat1}=${rat2}`, 'A', 'D', 'D', 'B', 'A', 'E', 'E', 'C') ||
+                                 hasProportionText(`${rat1}=${rat2}`, 'D', 'B', 'A', 'D', 'E', 'C', 'A', 'E'));
+            const okExpr = (dbExpr.includes('6') && dbExpr.includes('2') && dbExpr.includes('4')) ||
+                           ((dbExpr.includes('AD') || dbExpr.includes('DA')) && (dbExpr.includes('EC') || dbExpr.includes('CE')) && (dbExpr.includes('AE') || dbExpr.includes('EA')));
+            const okVal = dbVal.endsWith('3') || dbVal === '3' || dbVal === '3cm';
+
+            if (okTri && okBelongs && okPar && okReason && validDirect && okExpr && okVal) {
+                closePractice3();
+                geoUnlockedTab3 = true;
+                geoActiveTab = 3;
+                updateRightActionButtons();
+                showModal('Hoàn thành Phần 2!', 'Chính xác! Em đã hoàn thành Luyện tập 3 và tự động chuyển sang mục <b>"3. Định lí Thalès đảo"</b>. Hãy bấm vào <b>"Nhiệm vụ 3"</b> ở góc phải màn hình nhé!', 'success');
+            } else {
+                recordMistake('Luyện tập 3 (Tính độ dài DB)', `△${tri}, ${rat1}=${rat2}, DB=${dbExpr} => ${dbVal}`, 'Điền khuyết chưa chính xác trong bài chứng minh và tính độ dài DB.');
+                showModal('Kiểm tra lại bài làm', 'Một số chỗ điền khuyết chưa chính xác. Em hãy kiểm tra lại giả thiết ($D \\in AB, E \\in AC, DE \\parallel BC$), tỉ lệ thức $\\frac{AD}{DB} = \\frac{AE}{EC}$ và phép tính $DB = \\frac{6 \\cdot 2}{4} = 3$ nhé!', 'error');
+            }
+        }
+
+        function openGeoTask3Modal() {
+            const m = document.getElementById('geo-task3-modal');
+            m?.classList.remove('hidden');
+            renderMath(m);
+        }
+        function closeGeoTask3Modal() { document.getElementById('geo-task3-modal')?.classList.add('hidden'); }
+
+        function checkTask3Answer() {
+            const raw = document.getElementById('task3-ans-input')?.value || '';
+            const norm = stripVietnameseDiacritics(raw).replace(/\s+/g, '');
+            const ok = (norm.includes('de//bc') || norm.includes('ed//bc') || norm.includes('de//cb') || norm.includes('ed//cb') ||
+                        norm.includes('desongsongbc') || norm.includes('edsongsongbc') || norm.includes('desongsongvoibc') ||
+                        (norm.includes('songsong') && norm.includes('de') && norm.includes('bc')));
+            if (ok) {
+                closeGeoTask3Modal();
+                openThalesConverseModal();
+            } else {
+                recordMistake('Nhiệm vụ 3 (Định lí Thalès đảo)', raw, 'Chưa nhận xét được DE // BC (DE song song với BC).');
+                showModal('Chưa chính xác', 'Em hãy quan sát vị trí của đường thẳng $DE$ và cạnh $BC$ trên hình vẽ sau khi lấy $AD = \\frac{3}{5}AB, AE = \\frac{3}{5}AC$ xem chúng có mối quan hệ gì nhé!', 'warning');
+            }
+        }
+
+        function openThalesConverseModal() {
+            const m = document.getElementById('thales-converse-modal');
+            m?.classList.remove('hidden');
+            renderMath(m);
+            launchFireworks();
+        }
+
+        function closeThalesConverseModal() {
+            stopFireworks();
+            document.getElementById('thales-converse-modal')?.classList.add('hidden');
+            document.getElementById('btn-bridge-q')?.classList.remove('hidden');
+            openBridgeQuestionModal();
+        }
+
+        function openBridgeQuestionModal() {
+            const m = document.getElementById('bridge-question-modal');
+            m?.classList.remove('hidden');
+            renderMath(m);
+        }
+
+        function closeBridgeQuestionModal() {
+            document.getElementById('bridge-question-modal')?.classList.add('hidden');
+        }
+
+        function answerBridgeQuestion(canCalculate) {
+            const solBox = document.getElementById('bridge-solution-box');
+            if (!canCalculate) {
+                recordMistake('Câu hỏi mở đầu (Cầu Thuận Phước)', 'Không thể tính được', 'Chọn sai: Hoàn toàn có thể tính được nhờ Định lí Thalès.');
+                showModal('Thử suy nghĩ lại nhé!', 'Vì các sợi cáp thẳng đứng song song nhau ($DE \\parallel BC$), áp dụng Định lí Thalès ta có thể lập tỉ lệ thức để tính được độ dài sợi cáp $EC$ đấy!', 'warning');
+                return;
+            }
+            solBox?.classList.remove('hidden');
+            renderMath(solBox);
+            launchFireworks();
+        }
+
+        // ==========================================
+        // THỐNG KÊ LỖI SAI (HỌC SINH & ADMIN)
+        // ==========================================
+        async function recordMistake(taskName, userAnswer, detailReason) {
+            if (!currentUserProfile) return;
+            const entry = {
+                id: 'err_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                uid: currentUserProfile.uid,
+                userName: currentUserProfile.name,
+                userRole: getRoleDisplayName(currentUserProfile),
+                taskName,
+                userAnswer: String(userAnswer || '(Bỏ trống)'),
+                detailReason,
+                timestamp: Date.now()
+            };
+
+            const list = getLocalData(LS_KEYS.MISTAKES, []);
+            list.unshift(entry);
+            setLocalData(LS_KEYS.MISTAKES, list);
+            allMistakeLogs = list;
+            updateMistakeBadge();
+
+            const fbReady = await ensureFirebaseReady();
+            if (fbReady) {
+                try {
+                    await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'mistakes', entry.id), entry);
+                } catch (e) {
+                    console.warn("Lỗi đồng bộ lỗi sai lên Firestore:", e);
+                }
+            }
+        }
+
+        function updateMistakeBadge() {
+            const badge = document.getElementById('mistake-badge-count');
+            if (!badge || !currentUserProfile) return;
+            const myLogs = allMistakeLogs.filter(m => m.uid === currentUserProfile.uid);
+            badge.textContent = String(myLogs.length);
+        }
+
+        async function subscribeMistakes() {
+            allMistakeLogs = getLocalData(LS_KEYS.MISTAKES, []);
+            updateMistakeBadge();
+
+            const fbReady = await ensureFirebaseReady();
+            if (!fbReady) return;
+
+            if (unsubscribeMistakes) {
+                unsubscribeMistakes();
+                unsubscribeMistakes = null;
+            }
+            try {
+                unsubscribeMistakes = onSnapshot(
+                    collection(db, 'artifacts', appId, 'public', 'data', 'mistakes'),
+                    (snap) => {
+                        const map = new Map();
+                        getLocalData(LS_KEYS.MISTAKES, []).forEach(x => map.set(x.id, x));
+                        snap.forEach(d => map.set(d.id, { id: d.id, ...d.data() }));
+                        allMistakeLogs = Array.from(map.values()).sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+                        setLocalData(LS_KEYS.MISTAKES, allMistakeLogs);
+                        updateMistakeBadge();
+                    }
+                );
+            } catch (e) {
+                console.warn("Lỗi đồng bộ thống kê lỗi sai:", e);
+            }
+        }
+
+        async function openMistakeStatsModal(preselectUid = null) {
+            const modal = document.getElementById('mistake-stats-modal');
+            modal?.classList.remove('hidden');
+
+            const filterWrap = document.getElementById('mistake-user-filter-wrap');
+            const filterSelect = document.getElementById('mistake-user-filter');
+
+            if (isAdminUser(currentUserProfile) && filterWrap && filterSelect) {
+                filterWrap.classList.remove('hidden');
+                allUsersForMistakes = await fetchAllSyncedUsers();
+                const students = allUsersForMistakes.filter(u => u.userType === 'student' || u.userType === 'student_group' || !isAdminUser(u));
+                filterSelect.innerHTML = `<option value="ALL">Tất cả học sinh / nhóm học sinh</option>` +
+                    students.map(u => `<option value="${escapeHtml(u.uid)}">${escapeHtml(u.name)} (${escapeHtml(getRoleDisplayName(u))})</option>`).join('');
+                if (preselectUid) {
+                    filterSelect.value = preselectUid;
+                }
+            } else if (filterWrap) {
+                filterWrap.classList.add('hidden');
+            }
+
+            renderMistakeStats();
+        }
+
+        function closeMistakeStatsModal() {
+            document.getElementById('mistake-stats-modal')?.classList.add('hidden');
+        }
+
+        function renderMistakeStats() {
+            const tbody = document.getElementById('mistake-stats-tbody');
+            if (!tbody || !currentUserProfile) return;
+
+            let filtered = allMistakeLogs;
+            if (isAdminUser(currentUserProfile)) {
+                const selectedUid = document.getElementById('mistake-user-filter')?.value || 'ALL';
+                if (selectedUid !== 'ALL') {
+                    filtered = allMistakeLogs.filter(m => m.uid === selectedUid);
+                }
+            } else {
+                filtered = allMistakeLogs.filter(m => m.uid === currentUserProfile.uid);
+            }
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="4" class="py-8 text-center text-muted text-sm">Chưa ghi nhận lỗi sai nào!</td></tr>`;
+                return;
+            }
+
+            const grouped = new Map();
+            filtered.forEach(item => {
+                const key = `${item.uid}__${item.taskName}`;
+                if (!grouped.has(key)) {
+                    grouped.set(key, {
+                        key,
+                        uid: item.uid,
+                        userName: item.userName,
+                        taskName: item.taskName,
+                        entries: []
+                    });
+                }
+                grouped.get(key).entries.push(item);
+            });
+
+            window.__groupedMistakes = grouped;
+
+            tbody.innerHTML = Array.from(grouped.values()).map(g => `
+                <tr class="border-b border-theme hover:bg-gray-50/60">
+                    <td class="py-3 px-3 font-semibold text-xs">${escapeHtml(g.userName)}</td>
+                    <td class="py-3 px-3 text-xs">${escapeHtml(g.taskName)}</td>
+                    <td class="py-3 px-3 text-center">
+                        <span class="px-2.5 py-0.5 rounded-full bg-red-100 text-red-700 font-bold text-xs">${g.entries.length} lần</span>
+                    </td>
+                    <td class="py-3 px-3 text-center">
+                        <button onclick="openMistakeDetailModal('${escapeHtml(g.key)}')" class="w-8 h-8 rounded-lg bg-pink-100 hover:bg-pink-200 text-pink-600 inline-flex items-center justify-center" title="Xem chi tiết lỗi sai">
+                            <i class="fas fa-eye"></i>
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function openMistakeDetailModal(groupKey) {
+            const group = window.__groupedMistakes?.get(groupKey);
+            if (!group) return;
+            const titleEl = document.getElementById('mistake-detail-title');
+            const listEl = document.getElementById('mistake-detail-list');
+            if (titleEl) titleEl.textContent = `${group.taskName} - ${group.userName}`;
+            if (listEl) {
+                listEl.innerHTML = group.entries.map((e, idx) => `
+                    <div class="p-3.5 rounded-xl border border-theme space-y-1 text-xs">
+                        <div class="flex justify-between font-bold text-red-600">
+                            <span>Lần sai #${group.entries.length - idx}</span>
+                            <span class="text-muted font-normal">${new Date(e.timestamp).toLocaleString('vi-VN')}</span>
+                        </div>
+                        <p><b>Câu trả lời đã nhập:</b> <span class="text-pink-600">${escapeHtml(e.userAnswer)}</span></p>
+                        <p><b>Chi tiết lỗi sai:</b> ${escapeHtml(e.detailReason)}</p>
+                    </div>
+                `).join('');
+            }
+            document.getElementById('mistake-detail-modal')?.classList.remove('hidden');
+        }
+
+        function closeMistakeDetailModal() {
+            document.getElementById('mistake-detail-modal')?.classList.add('hidden');
+        }
+
+        // ==========================================
+        // DIỄN ĐÀN TRAO ĐỔI
+        // ==========================================
+        function toggleNewPostModal() {
+            const modal = document.getElementById('new-post-modal');
+            modal?.classList.toggle('hidden');
+        }
+
+        function previewPostImage(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            const nameEl = document.getElementById('post-image-name');
+            if (nameEl) nameEl.textContent = file.name;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                pendingPostImage = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        async function handleCreatePost(event) {
+            event.preventDefault();
+            if (!currentUserProfile) return;
+
+            const title = document.getElementById('post-title').value.trim();
+            const hashtags = document.getElementById('post-hashtags').value.trim();
+            const content = document.getElementById('post-content').value.trim();
+
+            if (!hashtags.includes('#')) {
+                showModal('Thiếu hashtag', 'Vui lòng nhập ít nhất một hashtag bắt đầu bằng dấu # (VD: #ToanHoc).', 'warning');
+                return;
+            }
+
+            const post = {
+                id: 'post_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+                title,
+                hashtags,
+                content,
+                image: pendingPostImage,
+                authorUid: currentUserProfile.uid,
+                authorName: currentUserProfile.name,
+                authorRole: getRoleDisplayName(currentUserProfile),
+                createdAt: Date.now()
+            };
+
+            const posts = getLocalData(LS_KEYS.POSTS, []);
+            posts.unshift(post);
+            setLocalData(LS_KEYS.POSTS, posts);
+
+            const fbReady = await ensureFirebaseReady();
+            if (fbReady) {
+                try {
+                    await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'posts', post.id), post);
+                } catch (e) {
+                    console.warn("Lỗi lưu bài viết Firestore:", e);
+                }
+            }
+
+            pendingPostImage = null;
+            document.getElementById('new-post-form')?.reset();
+            const nameEl = document.getElementById('post-image-name');
+            if (nameEl) nameEl.textContent = '';
+            toggleNewPostModal();
+            await logActivity(`Đăng bài viết diễn đàn: "${title}"`, currentUserProfile, 'post');
+            loadForumPosts();
+        }
+
+        function renderForumPostsList(posts) {
+            const container = document.getElementById('forum-posts');
+            if (!container) return;
+
+            if (!posts || posts.length === 0) {
+                container.innerHTML = `
+                    <div class="surface p-10 rounded-2xl text-center border border-theme">
+                        <i class="fas fa-comments text-4xl icon-theme mb-3 opacity-60"></i>
+                        <h3 class="font-bold text-lg mb-1">Chưa có bài thảo luận nào</h3>
+                        <p class="text-sm text-muted">Hãy là người đầu tiên đặt câu hỏi hoặc chia sẻ kiến thức Toán học!</p>
+                    </div>
+                `;
+                return;
+            }
+
+            const sorted = [...posts].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+            container.innerHTML = sorted.map(p => `
+                <article class="surface p-6 rounded-2xl border border-theme shadow-sm space-y-3">
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-full bg-gradient-to-br from-pink-400 to-purple-500 text-white font-bold flex items-center justify-center">
+                                ${escapeHtml((p.authorName || 'U').charAt(0).toUpperCase())}
+                            </div>
+                            <div>
+                                <p class="font-bold text-sm">${escapeHtml(p.authorName)}</p>
+                                <p class="text-xs text-muted">${escapeHtml(p.authorRole || '')} • ${new Date(p.createdAt || Date.now()).toLocaleString('vi-VN')}</p>
+                            </div>
+                        </div>
+                        <span class="text-xs font-semibold text-pink-600">${escapeHtml(p.hashtags || '')}</span>
+                    </div>
+                    <h3 class="text-lg font-bold">${escapeHtml(p.title)}</h3>
+                    <p class="text-sm leading-relaxed whitespace-pre-line">${escapeHtml(p.content)}</p>
+                    ${p.image ? `<img src="${p.image}" alt="Ảnh đính kèm" class="rounded-xl max-h-80 object-contain border border-theme mt-2">` : ''}
+                </article>
+            `).join('');
+            renderMath(container);
+        }
+
+        async function loadForumPosts() {
+            let mergedPosts = getLocalData(LS_KEYS.POSTS, []);
+            renderForumPostsList(mergedPosts);
+
+            const fbReady = await ensureFirebaseReady();
+            if (fbReady) {
+                try {
+                    const snap = await getDocs(collection(db, 'artifacts', appId, 'public', 'data', 'posts'));
+                    const byId = new Map();
+                    mergedPosts.forEach(p => byId.set(p.id, p));
+                    snap.forEach(d => {
+                        const data = { id: d.id, ...d.data() };
+                        byId.set(data.id, data);
+                    });
+                    mergedPosts = Array.from(byId.values()).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+                    setLocalData(LS_KEYS.POSTS, mergedPosts);
+                    renderForumPostsList(mergedPosts);
+                } catch (e) {
+                    console.warn("Lỗi tải bài viết từ Firestore:", e);
+                }
+            }
+        }
+
+        // ==========================================
+        // TRỢ GIẢNG AI TOÁN HỌC
+        // ==========================================
+        function generateMathAiReply(promptText) {
+            const q = stripVietnameseDiacritics(promptText);
+            if (q.includes('thales dao') || q.includes('dao')) {
+                return 'Theo <b>Định lí Thalès đảo</b>: Nếu một đường thẳng cắt hai cạnh của một tam giác và định ra trên hai cạnh đó những đoạn thẳng tương ứng tỉ lệ thì đường thẳng đó song song với cạnh còn lại của tam giác.';
+            }
+            if (q.includes('thales') || q.includes('ta let')) {
+                return 'Theo <b>Định lí Thalès</b>: Nếu một đường thẳng song song với một cạnh của tam giác và cắt hai cạnh còn lại thì nó định ra trên hai cạnh đó những đoạn thẳng tương ứng tỉ lệ: $\\frac{AD}{AB} = \\frac{AE}{AC}$, $\\frac{AD}{DB} = \\frac{AE}{EC}$, $\\frac{DB}{AB} = \\frac{EC}{AC}$.';
+            }
+            if (q.includes('ti le')) {
+                return 'Hai đoạn thẳng $AB$ và $CD$ gọi là tỉ lệ với hai đoạn thẳng $A\'B\'$ và $C\'D\'$ nếu có tỉ lệ thức: $\\frac{AB}{CD} = \\frac{A\'B\'}{C\'D\'}$ (lưu ý đổi các đoạn thẳng về cùng đơn vị đo trước khi lập tỉ số nhé!).';
+            }
+            return 'Chào em! Cô là EduBot — trợ giảng Toán học của MathEdu. Em có thể hỏi cô về <b>Đoạn thẳng tỉ lệ</b>, <b>Định lí Thalès thuận</b>, <b>Định lí Thalès đảo</b> hoặc cách thao tác trên bảng vẽ hình học nhé!';
+        }
+
+        function previewChatAttachment(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            pendingChatAttachment = file.name;
+            document.getElementById('chat-attachment-preview')?.classList.remove('hidden');
+            const n = document.getElementById('chat-attachment-name');
+            if (n) n.textContent = file.name;
+        }
+
+        function clearChatAttachment() {
+            pendingChatAttachment = null;
+            document.getElementById('chat-attachment-preview')?.classList.add('hidden');
+        }
+
+        function handleChatSubmit(event) {
+            event.preventDefault();
+            const input = document.getElementById('chat-input');
+            const box = document.getElementById('chat-messages');
+            const text = input?.value.trim() || '';
+            if (!text && !pendingChatAttachment) return;
+
+            if (box) {
+                box.innerHTML += `
+                    <div class="flex justify-end">
+                        <div class="max-w-md px-4 py-2.5 rounded-2xl bg-pink-500 text-white text-sm">
+                            ${pendingChatAttachment ? `<div class="text-[11px] opacity-80 mb-1"><i class="fas fa-paperclip mr-1"></i>${escapeHtml(pendingChatAttachment)}</div>` : ''}
+                            ${escapeHtml(text)}
+                        </div>
+                    </div>
+                `;
+                const reply = generateMathAiReply(text);
+                box.innerHTML += `
+                    <div class="flex justify-start">
+                        <div class="max-w-md px-4 py-2.5 rounded-2xl surface border border-theme text-sm leading-relaxed">
+                            <div class="font-bold text-xs text-pink-600 mb-1"><i class="fas fa-robot mr-1"></i>EduBot</div>
+                            ${reply}
+                        </div>
+                    </div>
+                `;
+                box.scrollTop = box.scrollHeight;
+                renderMath(box);
+            }
+            if (input) input.value = '';
+            clearChatAttachment();
+        }
+
+        function toggleGeoFloatingChat() {
+            document.getElementById('geo-floating-chat')?.classList.toggle('hidden');
+        }
+
+        function previewGeoChatAttachment(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            pendingGeoChatAttachment = file.name;
+            document.getElementById('geo-chat-attachment-preview')?.classList.remove('hidden');
+            const n = document.getElementById('geo-chat-attachment-name');
+            if (n) n.textContent = file.name;
+        }
+
+        function clearGeoChatAttachment() {
+            pendingGeoChatAttachment = null;
+            document.getElementById('geo-chat-attachment-preview')?.classList.add('hidden');
+        }
+
+        function handleGeoChatSubmit(event) {
+            event.preventDefault();
+            const input = document.getElementById('geo-chat-input');
+            const box = document.getElementById('geo-chat-messages');
+            const text = input?.value.trim() || '';
+            if (!text && !pendingGeoChatAttachment) return;
+
+            if (box) {
+                box.innerHTML += `<div class="text-right"><span class="inline-block px-3 py-1.5 rounded-xl bg-pink-500 text-white text-xs">${escapeHtml(text || pendingGeoChatAttachment)}</span></div>`;
+                box.innerHTML += `<div class="text-left"><div class="inline-block px-3 py-1.5 rounded-xl surface border border-theme text-xs leading-relaxed">${generateMathAiReply(text)}</div></div>`;
+                box.scrollTop = box.scrollHeight;
+                renderMath(box);
+            }
+            if (input) input.value = '';
+            clearGeoChatAttachment();
+        }
+
+        // ==========================================
+        // DASHBOARD QUẢN TRỊ (ADMIN) & NHẬT KÝ HOẠT ĐỘNG ĐỒNG BỘ
+        // ==========================================
+        async function incrementVisitCount() {
+            const localVisits = Number(getLocalData(LS_KEYS.VISITS, 0)) + 1;
+            setLocalData(LS_KEYS.VISITS, localVisits);
+
+            const fbReady = await ensureFirebaseReady();
+            if (fbReady) {
+                try {
+                    const statRef = doc(db, 'artifacts', appId, 'public', 'data', 'stats', 'general');
+                    await setDoc(statRef, { visits: increment(1), updatedAt: Date.now() }, { merge: true });
+                } catch (err) {
+                    console.warn("Lỗi cập nhật lượt truy cập lên Firestore:", err);
+                }
+            }
+        }
+
+        async function logActivity(message, actor = currentUserProfile, activityType = 'info') {
+            const entry = {
+                id: 'log_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                actorUid: actor?.uid || 'guest',
+                actorName: actor?.name || 'Khách truy cập',
+                actorRole: actor ? getRoleDisplayName(actor) : 'Khách',
+                message,
+                activityType,
+                timestamp: Date.now()
+            };
+
+            const logs = getLocalData(LS_KEYS.LOGS, []);
+            logs.unshift(entry);
+            if (logs.length > 150) logs.pop();
+            setLocalData(LS_KEYS.LOGS, logs);
+
+            const fbReady = await ensureFirebaseReady();
+            if (fbReady) {
+                try {
+                    await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'logs', entry.id), entry);
+                } catch (err) {
+                    console.warn("Lỗi đồng bộ nhật ký hoạt động lên Firestore:", err);
+                }
+            }
+        }
+
+        function getActivityBadgeHtml(activityType) {
+            switch (activityType) {
+                case 'register':
+                    return '<span class="px-1.5 py-0.5 text-[10px] font-bold rounded bg-green-100 text-green-700 mr-1.5">Đăng ký</span>';
+                case 'login':
+                    return '<span class="px-1.5 py-0.5 text-[10px] font-bold rounded bg-blue-100 text-blue-700 mr-1.5">Đăng nhập</span>';
+                case 'visit':
+                    return '<span class="px-1.5 py-0.5 text-[10px] font-bold rounded bg-purple-100 text-purple-700 mr-1.5">Truy cập</span>';
+                case 'post':
+                    return '<span class="px-1.5 py-0.5 text-[10px] font-bold rounded bg-pink-100 text-pink-700 mr-1.5">Diễn đàn</span>';
+                case 'admin_req':
+                case 'fp_req':
+                    return '<span class="px-1.5 py-0.5 text-[10px] font-bold rounded bg-yellow-100 text-yellow-700 mr-1.5">Yêu cầu</span>';
+                default:
+                    return '';
+            }
+        }
+
+        function renderAdminDashboardUI() {
+            if (!isAdminUser(currentUserProfile)) return;
+
+            const users = mergeUserLists(getAllLocalUsersMerged(), adminRealtimeState.users)
+                .filter(u => u.uid !== 'root_admin_01')
+                .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+
+            const postMap = new Map();
+            getLocalData(LS_KEYS.POSTS, []).forEach(p => postMap.set(p.id, p));
+            adminRealtimeState.posts.forEach(p => postMap.set(p.id, p));
+            const posts = Array.from(postMap.values());
+
+            const logMap = new Map();
+            getLocalData(LS_KEYS.LOGS, []).forEach(l => logMap.set(l.id, l));
+            adminRealtimeState.logs.forEach(l => logMap.set(l.id, l));
+            const logs = Array.from(logMap.values()).sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+
+            const localVisits = Number(getLocalData(LS_KEYS.VISITS, 0));
+            const totalVisits = Math.max(localVisits, Number(adminRealtimeState.visits || 0), logs.filter(l => l.activityType === 'login' || l.activityType === 'visit').length);
+
+            const statUsersEl = document.getElementById('stat-users');
+            const statPostsEl = document.getElementById('stat-posts');
+            const statVisitsEl = document.getElementById('stat-visits');
+            if (statUsersEl) statUsersEl.textContent = String(users.length);
+            if (statPostsEl) statPostsEl.textContent = String(posts.length);
+            if (statVisitsEl) statVisitsEl.textContent = String(totalVisits);
+
+            const fpBox = document.getElementById('admin-password-requests');
+            if (fpBox) {
+                const reqMap = new Map();
+                getLocalData(LS_KEYS.FP_REQUESTS, []).forEach(r => reqMap.set(r.id, r));
+                adminRealtimeState.fpRequests.forEach(r => reqMap.set(r.id, r));
+                const pendingReqs = Array.from(reqMap.values()).filter(r => r.status === 'pending');
+
+                if (pendingReqs.length > 0 && currentUserProfile.role === 'root_admin') {
+                    fpBox.classList.remove('hidden');
+                    fpBox.innerHTML = pendingReqs.map(r => `
+                        <div class="p-3 flex items-center justify-between gap-2 text-xs">
+                            <div class="min-w-0">
+                                <span class="font-bold text-yellow-700"><i class="fas fa-key mr-1"></i>Quên mật khẩu:</span>
+                                <span class="font-semibold">${escapeHtml(r.userName || r.email)}</span>
+                                <span class="text-muted">(${escapeHtml(r.email)})</span>
+                            </div>
+                            <button onclick="approvePasswordReset('${escapeHtml(r.id)}')" class="px-2.5 py-1 rounded-lg bg-yellow-500 hover:bg-yellow-600 text-white font-bold shrink-0">
+                                Duyệt cấp mã
+                            </button>
+                        </div>
+                    `).join('');
+                } else {
+                    fpBox.classList.add('hidden');
+                    fpBox.innerHTML = '';
+                }
+            }
+
+            const userListEl = document.getElementById('admin-user-list');
+            if (userListEl) {
+                if (users.length === 0) {
+                    userListEl.innerHTML = '<div class="text-center py-10 text-muted text-sm">Chưa có người dùng nào đăng ký.</div>';
+                } else {
+                    userListEl.innerHTML = users.map(u => {
+                        const isRoot = u.role === 'root_admin';
+                        const isAdm = u.role === 'admin' || isRoot;
+                        const badge = isRoot
+                            ? '<span class="px-2 py-0.5 text-[10px] font-bold rounded-full bg-purple-100 text-purple-700">Admin Chủ</span>'
+                            : isAdm
+                                ? '<span class="px-2 py-0.5 text-[10px] font-bold rounded-full bg-blue-100 text-blue-700">Admin</span>'
+                                : u.userType === 'student_group'
+                                    ? '<span class="px-2 py-0.5 text-[10px] font-bold rounded-full bg-pink-100 text-pink-700">Nhóm HS</span>'
+                                    : u.userType === 'teacher'
+                                        ? '<span class="px-2 py-0.5 text-[10px] font-bold rounded-full bg-emerald-100 text-emerald-700">Giáo viên</span>'
+                                        : '<span class="px-2 py-0.5 text-[10px] font-bold rounded-full bg-gray-100 text-gray-600">Học sinh</span>';
+
+                        const approveBtn = (u.requestAdmin && !isAdm && currentUserProfile.role === 'root_admin')
+                            ? `<button onclick="approveAdmin('${escapeHtml(u.uid)}')" class="px-2.5 py-1 rounded-lg bg-green-500 hover:bg-green-600 text-white text-xs font-bold">Duyệt Admin</button>`
+                            : '';
+
+                        return `
+                            <div class="p-3.5 border-b border-theme flex items-center justify-between gap-2 hover:bg-gray-50 transition-colors">
+                                <div class="min-w-0 cursor-pointer flex-1" onclick="showUserDetails('${escapeHtml(u.uid)}')">
+                                    <div class="flex items-center gap-2">
+                                        <span class="font-bold text-sm truncate">${escapeHtml(u.name)}</span>
+                                        ${badge}
+                                    </div>
+                                    <p class="text-xs text-muted truncate">${escapeHtml(u.email)} ${u.school ? '• ' + escapeHtml(u.school) : ''}</p>
+                                </div>
+                                <div class="flex items-center gap-2 shrink-0">
+                                    ${approveBtn}
+                                    <button onclick="showUserDetails('${escapeHtml(u.uid)}')" class="px-2.5 py-1 rounded-lg border border-theme text-xs font-medium hover:bg-gray-100">Chi tiết</button>
+                                </div>
+                            </div>
+                        `;
+                    }).join('');
+                }
+            }
+
+            const logsEl = document.getElementById('admin-logs-list');
+            if (logsEl) {
+                if (logs.length === 0) {
+                    logsEl.innerHTML = '<div class="text-center py-10 text-muted text-sm">Chưa có hoạt động nào.</div>';
+                } else {
+                    logsEl.innerHTML = logs.slice(0, 50).map(l => `
+                        <div class="p-3 rounded-xl border border-theme text-xs flex justify-between items-start gap-2" style="background: rgba(128,128,128,0.03)">
+                            <div class="leading-relaxed">
+                                ${getActivityBadgeHtml(l.activityType)}
+                                <span class="font-bold text-pink-600">${escapeHtml(l.actorName)}:</span>
+                                <span>${escapeHtml(l.message)}</span>
+                            </div>
+                            <span class="text-muted shrink-0">${new Date(l.timestamp).toLocaleString('vi-VN')}</span>
+                        </div>
+                    `).join('');
+                }
+            }
+        }
+
+        async function loadAdminDashboard() {
+            if (!isAdminUser(currentUserProfile)) {
+                showModal('Không có quyền truy cập', 'Chức năng này chỉ dành cho Quản trị viên.', 'error');
+                navigate('courses');
+                return;
+            }
+
+            ensureDefaultUsers();
+            renderAdminDashboardUI();
+
+            const fbReady = await ensureFirebaseReady();
+            if (!fbReady) return;
+
+            if (unsubscribeUsers) { unsubscribeUsers(); unsubscribeUsers = null; }
+            if (unsubscribePosts) { unsubscribePosts(); unsubscribePosts = null; }
+            if (unsubscribeLogs) { unsubscribeLogs(); unsubscribeLogs = null; }
+            if (unsubscribeStats) { unsubscribeStats(); unsubscribeStats = null; }
+            if (unsubscribePasswordRequests) { unsubscribePasswordRequests(); unsubscribePasswordRequests = null; }
+
+            try {
+                unsubscribeUsers = onSnapshot(
+                    collection(db, 'artifacts', appId, 'public', 'data', 'users'),
+                    (snap) => {
+                        const list = [];
+                        snap.forEach(d => {
+                            const data = d.data();
+                            if (data && data.email) list.push({ uid: d.id, id: d.id, ...data });
+                        });
+                        adminRealtimeState.users = list;
+                        saveAllLocalUsers([...getAllLocalUsersMerged(), ...list]);
+                        renderAdminDashboardUI();
+                    }
+                );
+
+                unsubscribePosts = onSnapshot(
+                    collection(db, 'artifacts', appId, 'public', 'data', 'posts'),
+                    (snap) => {
+                        const list = [];
+                        snap.forEach(d => list.push({ id: d.id, ...d.data() }));
+                        adminRealtimeState.posts = list;
+                        renderAdminDashboardUI();
+                    }
+                );
+
+                unsubscribeLogs = onSnapshot(
+                    collection(db, 'artifacts', appId, 'public', 'data', 'logs'),
+                    (snap) => {
+                        const list = [];
+                        snap.forEach(d => list.push({ id: d.id, ...d.data() }));
+                        adminRealtimeState.logs = list;
+                        renderAdminDashboardUI();
+                    }
+                );
+
+                unsubscribeStats = onSnapshot(
+                    doc(db, 'artifacts', appId, 'public', 'data', 'stats', 'general'),
+                    (snap) => {
+                        if (snap.exists()) {
+                            adminRealtimeState.visits = Number(snap.data()?.visits || 0);
+                            renderAdminDashboardUI();
+                        }
+                    }
+                );
+
+                unsubscribePasswordRequests = onSnapshot(
+                    collection(db, 'artifacts', appId, 'public', 'data', 'fp_requests'),
+                    (snap) => {
+                        const list = [];
+                        snap.forEach(d => list.push({ id: d.id, ...d.data() }));
+                        adminRealtimeState.fpRequests = list;
+                        renderAdminDashboardUI();
+                    }
+                );
+            } catch (err) {
+                console.warn("Lỗi bật đồng bộ thời gian thực cho Admin:", err);
+            }
+        }
+
+        async function approvePasswordReset(reqId) {
+            const localReqs = getLocalData(LS_KEYS.FP_REQUESTS, []);
+            const req = localReqs.find(r => r.id === reqId);
+            if (req) {
+                req.status = 'approved';
+                setLocalData(LS_KEYS.FP_REQUESTS, localReqs);
+            }
+
+            const fbReady = await ensureFirebaseReady();
+            if (fbReady) {
+                try {
+                    await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'fp_requests', reqId), { status: 'approved' }, { merge: true });
+                } catch (e) {
+                    console.warn("Lỗi duyệt yêu cầu mật khẩu trên Firestore:", e);
+                }
+            }
+
+            await logActivity(`Admin Chủ đã duyệt yêu cầu cấp lại mật khẩu`, currentUserProfile, 'admin_req');
+            renderAdminDashboardUI();
+            showModal('Đã duyệt', 'Đã duyệt cấp mã khôi phục mật khẩu cho học sinh.', 'success');
+        }
+
+        async function approveAdmin(uid) {
+            const users = getAllLocalUsersMerged();
+            const target = users.find(u => u.uid === uid);
+            if (!target) return;
+            target.role = 'admin';
+            target.requestAdmin = false;
+            await persistUserUpdate(target);
+            await logActivity(`Duyệt quyền Admin cho ${target.name}`, currentUserProfile, 'admin_req');
+            renderAdminDashboardUI();
+            showModal('Đã duyệt', `Đã cấp quyền Admin cho ${target.name}.`, 'success');
+        }
+
+        function showUserDetails(uid) {
+            const users = mergeUserLists(getAllLocalUsersMerged(), adminRealtimeState.users);
+            const u = users.find(x => x.uid === uid);
+            if (!u) return;
+
+            const box = document.getElementById('user-detail-content');
+            if (box) {
+                const membersHtml = (u.userType === 'student_group' && Array.isArray(u.members) && u.members.length > 0)
+                    ? `<div class="mt-2 p-3 rounded-xl border border-theme bg-gray-50/50">
+                        <p class="font-bold text-xs mb-1.5">Danh sách thành viên nhóm:</p>
+                        <ul class="space-y-1 text-xs">
+                            ${u.members.map(m => `<li>• STT ${escapeHtml(m.stt || '?')}: <b>${escapeHtml(m.name || '')}</b></li>`).join('')}
+                        </ul>
+                       </div>`
+                    : '';
+
+                box.innerHTML = `
+                    <div class="space-y-2 text-sm">
+                        <p><b>Tên hiển thị / Nhóm:</b> ${escapeHtml(u.name)}</p>
+                        <p><b>Vai trò:</b> ${escapeHtml(getRoleDisplayName(u))}</p>
+                        <p><b>Email:</b> ${escapeHtml(u.email)}</p>
+                        ${u.school ? `<p><b>Trường:</b> ${escapeHtml(u.school)}</p>` : ''}
+                        ${u.class ? `<p><b>Lớp:</b> ${escapeHtml(u.class)}</p>` : ''}
+                        ${u.stt ? `<p><b>Số thứ tự:</b> ${escapeHtml(u.stt)}</p>` : ''}
+                        ${membersHtml}
+                        <div class="pt-3">
+                            <button onclick="closeUserDetails(); openMistakeStatsModal('${escapeHtml(u.uid)}')" class="w-full py-2.5 rounded-xl bg-pink-500 hover:bg-pink-600 text-white font-bold text-xs">
+                                <i class="fas fa-eye mr-1"></i> Xem thống kê lỗi sai của tài khoản này
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }
+            document.getElementById('user-detail-modal')?.classList.remove('hidden');
+        }
+
+        function closeUserDetails() {
+            document.getElementById('user-detail-modal')?.classList.add('hidden');
+        }
+
+        // ==========================================
+        // KHỞI TẠO ỨNG DỤNG & GẮN HÀM LÊN WINDOW
+        // ==========================================
+        Object.assign(window, {
+            toggleTheme, showModal, closeCustomModal,
+            switchAuthTab, handleRegRoleChange, addGroupMemberRow,
+            handleRegisterSubmit, handleLoginSubmit, handleLogout, requestAdminPostLogin,
+            showForgotPassword, closeForgotPassword, submitForgotPassword, verifyFpCode, saveNewPassword, approvePasswordReset,
+            openProfileModal, closeProfileModal, saveProfileChanges,
+            navigate, showClasses, backToClasses, showChapters, backToChapters, showLessons, backToLessons, openLessonDetail, backToLessonDetail,
+            startGeometryWorkspace, exitGeometryWorkspace,
+            trySwitchGeoTab, setGeoTool, undoGeo, toggleGeoComponents,
+            toggleGeoCalc, setCalcMode, handleCalcBoxClick, addCalcToken, delCalcToken,
+            toggleGeoLength, toggleGeoUnit, saveGeometryAndShowBubble,
+            openGeoTaskModal, closeGeoTaskModal, openGeoTask2Modal, closeGeoTask2Modal,
+            openGeoTask3Modal, closeGeoTask3Modal, checkTask3Answer,
+            showGeoQuestion1, closeGeoBubble, showQ1AnswerForm, checkQ1Answers,
+            showPractice1, closePractice1, checkPractice1Answers,
+            showGeoQuestion2, closeGeoQ2Bubble, showQ2AnswerForm, checkQ2Answers,
+            showPractice2, closePractice2, checkPractice2Answers,
+            showGeoQuestion3, closeGeoQ3Bubble, checkQ3Step1, checkQ3Step2, closeEmeraldModal,
+            openThalesTheoremModal, closeThalesTheoremModal,
+            openThalesConverseModal, closeThalesConverseModal,
+            openBridgeQuestionModal, closeBridgeQuestionModal, answerBridgeQuestion,
+            showPractice3, closePractice3, checkPractice3Answers,
+            openMistakeStatsModal, closeMistakeStatsModal, renderMistakeStats, openMistakeDetailModal, closeMistakeDetailModal,
+            closeRenameModal, confirmRenamePoint,
+            toggleNewPostModal, previewPostImage, handleCreatePost,
+            handleChatSubmit, previewChatAttachment, clearChatAttachment,
+            toggleGeoFloatingChat, handleGeoChatSubmit, previewGeoChatAttachment, clearGeoChatAttachment,
+            approveAdmin, showUserDetails, closeUserDetails
+        });
+
+        async function initApp() {
+            applyTheme(currentTheme);
+            ensureDefaultUsers();
+
+            document.getElementById('open-sidebar-btn')?.addEventListener('click', () => {
+                document.getElementById('sidebar')?.classList.remove('-translate-x-full');
+            });
+            document.getElementById('close-sidebar-btn')?.addEventListener('click', () => {
+                document.getElementById('sidebar')?.classList.add('-translate-x-full');
+            });
+
+            window.addEventListener('resize', resizeGeoCanvas);
+
+            window.addEventListener('storage', () => {
+                if (isAdminUser(currentUserProfile) && !document.getElementById('view-admin')?.classList.contains('hidden')) {
+                    renderAdminDashboardUI();
+                }
+            });
+
+            await ensureFirebaseReady();
+
+            const savedSession = getLocalData(LS_KEYS.SESSION, null);
+            if (savedSession && (savedSession.uid || savedSession.email)) {
+                const users = await fetchAllSyncedUsers();
+                const fresh = users.find(
+                    u => u.uid === savedSession.uid || (u.email || '').toLowerCase() === (savedSession.email || '').toLowerCase()
+                ) || savedSession;
+                if (isRootAdminCandidate(fresh.name, fresh.userType) && fresh.role !== 'root_admin') {
+                    fresh.role = 'root_admin';
+                    fresh.requestAdmin = false;
+                }
+                await persistUserUpdate(fresh);
+                await loginSuccess(fresh, { isSessionRestore: true });
+            } else {
+                await incrementVisitCount();
+                await logActivity('Truy cập trang học tập MathEdu', null, 'visit');
+                showAuthView();
+            }
+
+            renderMath();
+        }
+
+        window.addEventListener('DOMContentLoaded', initApp);
+    </script>
+</body>
+</html>
