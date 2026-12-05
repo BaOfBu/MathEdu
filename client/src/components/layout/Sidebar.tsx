@@ -102,7 +102,7 @@ export default function Sidebar({ mistakeCount, onOpenMistakes, onNavigate }: Pr
             onClick={toggle}
             className="py-2 rounded-lg text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
           >
-            {theme === 'dark' ? '☀️ Sáng' : '🌙 Tối'}
+            {theme === 'dark' ? '🌙 Tối' : '☀️ Sáng'}
           </button>
           <button
             onClick={() => void logout()}
