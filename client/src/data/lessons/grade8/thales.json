@@ -7,7 +7,11 @@
   "intro": {
     "title": "Chào mừng khám phá!",
     "text": "Hôm nay chúng ta sẽ cùng nhau khám phá Định lí Thalès bằng cách tự tay dựng hình, tính toán và trả lời các câu hỏi. Em đã sẵn sàng chưa?",
-    "startLabel": "Bắt đầu khám phá"
+    "startLabel": "Bắt đầu khám phá",
+    "situation": {
+      "title": "Tình huống mở đầu: Cầu Thuận Phước (Đà Nẵng)",
+      "text": "Cây cầu dây võng Thuận Phước bắc qua sông Hàn có các sợi cáp treo thẳng đứng song song với nhau nối từ dây cáp chính xuống mặt cầu. Giả sử trên một đoạn nhịp cầu tạo thành tam giác ABC, hai sợi cáp thẳng đứng song song với cạnh đáy BC cắt hai cạnh AB, AC tại D và E (DE // BC). Nếu biết độ dài các đoạn AD, DB và AE, liệu ta có thể tính được độ dài sợi cáp EC mà không cần đo trực tiếp hay không?"
+    }
   },
   "menu": [
     { "id": "learn", "label": "Bắt đầu học", "icon": "play", "enabled": true },

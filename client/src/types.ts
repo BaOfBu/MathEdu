@@ -67,6 +67,10 @@ export interface LessonIntro {
   title: string
   text: string
   startLabel: string
+  situation?: {
+    title: string
+    text: string
+  }
 }
 
 export interface LessonMenuItem {
