@@ -15,7 +15,8 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const app = express()
 const PORT = process.env.PORT || 4000
 
-app.use(cors())
+const corsOrigin = process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(',') : true
+app.use(cors({ origin: corsOrigin }))
 app.use(express.json({ limit: '10mb' }))
 
 app.get('/api/health', (req, res) => res.json({ ok: true, ts: Date.now() }))

@@ -11,6 +11,7 @@ import type {
 } from '../types'
 
 const TOKEN_KEY = 'mathedu_token'
+const API_BASE = (import.meta.env.VITE_API_URL as string | undefined) ?? ''
 
 export function getToken(): string | null {
   return localStorage.getItem(TOKEN_KEY)
@@ -28,7 +29,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   }
   const token = getToken()
   if (token) headers.Authorization = `Bearer ${token}`
-  const res = await fetch(`/api${path}`, { ...options, headers })
+  const res = await fetch(`${API_BASE}/api${path}`, { ...options, headers })
   const data = (await res.json().catch(() => ({}))) as { error?: string } & T
   if (!res.ok) {
     throw new Error(data.error || `HTTP ${res.status}`)
