@@ -39,6 +39,9 @@ export default function StatusGuide() {
       }
       break
     }
+    case 'delete':
+      msg = 'Chế độ xóa: Nhấp vào điểm, đoạn thẳng hoặc đường song song để xóa.'
+      break
   }
 
   return (

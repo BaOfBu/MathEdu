@@ -7,6 +7,7 @@ import Point from './Point'
 import Segment from './Segment'
 import Parallel from './Parallel'
 import Toast from './Toast'
+import RenamePointModal from './RenamePointModal'
 
 export default function GeometryCanvas() {
   const svgRef = useRef<SVGSVGElement | null>(null)
@@ -85,9 +86,10 @@ export default function GeometryCanvas() {
       >
         <defs>
           <pattern id="grid-pattern" width="40" height="40" patternUnits="userSpaceOnUse">
-            <path d="M 40 0 L 0 0 0 40" fill="none" stroke="var(--grid-stroke)" strokeWidth="0.8" strokeOpacity="0.6" />
+            <path d="M 40 0 L 0 0 0 40" fill="none" stroke="var(--grid-stroke)" strokeWidth="1" />
           </pattern>
         </defs>
+        <rect width="100%" height="100%" fill="var(--canvas-bg)" />
         <rect width="100%" height="100%" fill="url(#grid-pattern)" />
 
         <g>
@@ -124,6 +126,7 @@ export default function GeometryCanvas() {
         </g>
       </svg>
       <Toast />
+      <RenamePointModal />
     </div>
   )
 }

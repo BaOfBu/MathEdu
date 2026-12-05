@@ -36,6 +36,7 @@ export interface Segment {
   p1Id: string
   p2Id: string
   visible?: boolean
+  hideLength?: boolean
 }
 
 export interface Parallel {
@@ -56,21 +57,15 @@ export interface LineEndpoints {
   p2: XY
 }
 
-export type Tool = 'move' | 'point' | 'segment' | 'parallel' | 'intersection'
+export type Tool = 'move' | 'point' | 'segment' | 'parallel' | 'intersection' | 'delete'
 
-export interface Pattern {
-  p1: string
-  p2: string
-}
+// ---------- Lesson content (3-tab progression model) ----------
 
 export interface LessonIntro {
-  title: string
+  badge: string
   text: string
+  image: string
   startLabel: string
-  situation?: {
-    title: string
-    text: string
-  }
 }
 
 export interface LessonMenuItem {
@@ -80,30 +75,105 @@ export interface LessonMenuItem {
   enabled: boolean
 }
 
-export interface LessonMission {
+export type SaveCheck = 'ab_cd' | 'triangle' | null
+
+export interface TabTask {
   title: string
   text: string
-  guide: string[]
+  guide?: string[]
+  saveCheck: SaveCheck
+  failTitle?: string
+  failMessage?: string
+  question?: {
+    text: string
+    answerLabel: string
+    placeholder: string
+  }
 }
 
-export type QuestionType = 'segments' | 'pairs' | 'calculator' | 'ratios'
+export type QuestionKind = 'single' | 'compare3' | 'drag'
 
-export interface LessonQuestion {
+export interface TabQuestion {
   id: string
   label: string
   text: string
-  type: QuestionType
+  kind: QuestionKind
+  answerLabel?: string
   placeholder?: string
-  hint?: string
-  accept?: string[]
-  rows?: number
-  blanks?: number
+  items?: string[]
+  step2?: {
+    text: string
+    answerLabel: string
+  }
+}
+
+export type PracticeKind = 'ratio' | 'compare' | 'proof'
+
+export interface PracticeRatioItem {
+  label: string
+  answer: string
+  hint: string
+}
+
+export interface PracticeCompareItem {
+  label: string
+  expected: 'equal' | 'notEqual'
+  proportion?: [string, string, string, string]
+  hint: string
+}
+
+export type ProofPart = { t: string } | { s: string }
+
+export interface ProofLine {
+  parts: ProofPart[]
+}
+
+export interface TabPractice {
+  id: string
+  title: string
+  text: string
+  kind: PracticeKind
+  ratioItems?: PracticeRatioItem[]
+  compareItems?: PracticeCompareItem[]
+  proof?: { lines: ProofLine[] }
+  successTitle: string
+  successText: string
+}
+
+export interface LessonTab {
+  id: 1 | 2 | 3
+  label: string
+  lockHint: string
+  task: TabTask
+  questions: TabQuestion[]
+  practices: TabPractice[]
+  discovery?: { title: string; text: string; buttonLabel: string }
+}
+
+export interface RatioPair {
+  left: [string, string]
+  right: [string, string]
 }
 
 export interface LessonTheorem {
+  badge: string
   title: string
   statement: string
-  ratios: string[]
+  gt: string
+  ratios: RatioPair[]
+  figureCaption: string
+  okLabel: string
+}
+
+export interface LessonConverse {
+  badge: string
+  title: string
+  statement: string
+  gt: string
+  ratios: RatioPair[]
+  conclusion: string
+  congrats: string
+  okLabel: string
 }
 
 export interface RealWorldOption {
@@ -112,13 +182,21 @@ export interface RealWorldOption {
 }
 
 export interface LessonRealWorld {
+  badge: string
   title: string
-  lead: string
   text: string
+  question: string
   image: string
   imageFallback: string
   options: RealWorldOption[]
   correctId: string
+  wrongFeedback: string
+  solution: {
+    lead: string
+    ratio: [string, string, string, string]
+    formula: string
+    congrats: string
+  }
 }
 
 export interface LessonContent {
@@ -129,10 +207,9 @@ export interface LessonContent {
   status: string
   intro: LessonIntro
   menu: LessonMenuItem[]
-  mission: LessonMission
-  questions: LessonQuestion[]
-  q2Patterns: Pattern[][]
+  tabs: LessonTab[]
   theorem: LessonTheorem
+  converse: LessonConverse
   realWorld: LessonRealWorld
   ai?: { systemPrompt: string }
 }

@@ -16,13 +16,12 @@ export default function Parallel({ par, p0, p1, p2, onLineClick }: Props) {
   const selectedLineId = useGeometry((s) => s.selectedLineId)
   const hoveredParallelId = useGeometry((s) => s.hoveredParallelId)
   const setHoveredParallel = useGeometry((s) => s.setHoveredParallel)
-  const toggleVisibility = useGeometry((s) => s.toggleVisibility)
-  const showToast = useGeometry((s) => s.showToast)
+  const deleteObject = useGeometry((s) => s.deleteObject)
 
   const isHovered = par.id === hoveredParallelId
   const isSelected = par.id === selectedLineId
 
-  let stroke = '#10b981'
+  let stroke = '#0284c7'
   let width = 2
   if (isSelected) {
     stroke = '#f59e0b'
@@ -43,16 +42,12 @@ export default function Parallel({ par, p0, p1, p2, onLineClick }: Props) {
   }
   const onPointerDown = (e: React.PointerEvent) => {
     e.stopPropagation()
-    if (activeTool === 'intersection') onLineClick(par.id)
-  }
-  const onDblClick = (e: React.MouseEvent) => {
-    e.stopPropagation()
-    toggleVisibility(par.id)
-    showToast('Đã ẩn Đường song song. Có thể bật lại ở danh sách "Thành phần".')
+    if (activeTool === 'delete') deleteObject(par.id)
+    else if (activeTool === 'intersection') onLineClick(par.id)
   }
 
   return (
-    <g onDoubleClick={onDblClick}>
+    <g>
       <line
         x1={coords.x1}
         y1={coords.y1}
@@ -72,8 +67,7 @@ export default function Parallel({ par, p0, p1, p2, onLineClick }: Props) {
         y2={coords.y2}
         stroke={stroke}
         strokeWidth={width}
-        strokeDasharray="6,6"
-        opacity={0.85}
+        strokeDasharray="8,6"
       />
     </g>
   )

@@ -4,10 +4,14 @@
 
 /* ---- Theme tokens (geometry canvas) ---- */
 :root {
-  --grid-stroke: #e2e8f0; /* slate-200 */
+  --grid-stroke: rgba(156, 163, 175, 0.2);
+  --point-fill: #be185d;
+  --canvas-bg: #ffffff;
 }
 .dark {
-  --grid-stroke: #1e293b; /* slate-800 */
+  --grid-stroke: rgba(255, 255, 255, 0.1);
+  --point-fill: #a855f7;
+  --canvas-bg: #0f172a;
 }
 
 /* ---- Base ---- */

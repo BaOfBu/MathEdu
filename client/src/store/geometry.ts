@@ -23,6 +23,9 @@ interface GeometryStore extends Snapshot {
   history: Snapshot[]
   saved: boolean
   toast: Toast | null
+  unit: 'unit' | 'cm'
+  showLengths: boolean
+  renameTargetId: string | null
 
   showToast: (msg: string) => void
   clearToast: () => void
@@ -40,6 +43,12 @@ interface GeometryStore extends Snapshot {
   beginDrag: () => void
   movePoint: (id: string, x: number, y: number) => void
   toggleVisibility: (id: string) => void
+  toggleSegmentLength: (id: string) => void
+  deleteObject: (id: string) => void
+  renamePoint: (id: string, name: string) => void
+  setRenameTarget: (id: string | null) => void
+  toggleUnit: () => void
+  toggleLengths: () => void
   undo: () => void
   clear: () => void
   markSaved: () => void
@@ -68,6 +77,9 @@ export const useGeometry = create<GeometryStore>((set) => ({
   history: [],
   saved: false,
   toast: null,
+  unit: 'unit',
+  showLengths: true,
+  renameTargetId: null,
 
   showToast: (msg) => set({ toast: { msg, id: Date.now() } }),
   clearToast: () => set({ toast: null }),
@@ -98,7 +110,7 @@ export const useGeometry = create<GeometryStore>((set) => ({
       const p1 = s.points.find((p) => p.id === seg.p1Id)
       const p2 = s.points.find((p) => p.id === seg.p2Id)
       if (!p1 || !p2) return {}
-      const t = projectPointOntoSegment(x, y, p1, p2)
+      const t = Math.min(0.95, Math.max(0.05, projectPointOntoSegment(x, y, p1, p2)))
       return {
         history: [...s.history, snapshot(s)].slice(-HISTORY_LIMIT),
         points: [
@@ -190,7 +202,7 @@ export const useGeometry = create<GeometryStore>((set) => ({
           const p1 = s.points.find((q) => q.id === seg.p1Id)
           const p2 = s.points.find((q) => q.id === seg.p2Id)
           if (!p1 || !p2) return p
-          const t = projectPointOntoSegment(x, y, p1, p2)
+          const t = Math.min(0.95, Math.max(0.05, projectPointOntoSegment(x, y, p1, p2)))
           return { ...p, constraint: { ...c, t } }
         }
         if (c && c.type === 'intersection') return p
@@ -198,6 +210,54 @@ export const useGeometry = create<GeometryStore>((set) => ({
         return { ...p, x: pos.x, y: pos.y }
       }),
     })),
+
+  toggleSegmentLength: (id) =>
+    set((s) => ({
+      segments: s.segments.map((sg) => (sg.id === id ? { ...sg, hideLength: !sg.hideLength } : sg)),
+    })),
+
+  deleteObject: (id) =>
+    set((s) => {
+      const isPoint = s.points.some((p) => p.id === id)
+      const isSeg = s.segments.some((sg) => sg.id === id)
+      const isPar = s.parallels.some((pa) => pa.id === id)
+      if (!isPoint && !isSeg && !isPar) return {}
+      let points = s.points
+      let segments = s.segments
+      let parallels = s.parallels
+      if (isPoint) {
+        const dependentSegs = segments.filter((sg) => sg.p1Id === id || sg.p2Id === id)
+        const depIds = new Set(dependentSegs.map((sg) => sg.id))
+        segments = segments.filter((sg) => !depIds.has(sg.id))
+        parallels = parallels.filter((pa) => pa.pointId !== id && !depIds.has(pa.segmentId))
+        points = points.filter((p) => p.id !== id)
+      } else if (isSeg) {
+        segments = segments.filter((sg) => sg.id !== id)
+        parallels = parallels.filter((pa) => pa.segmentId !== id)
+        // Remove points constrained to this segment.
+        points = points.filter((p) => !(p.constraint?.type === 'segment' && p.constraint.segmentId === id))
+      } else if (isPar) {
+        parallels = parallels.filter((pa) => pa.id !== id)
+      }
+      return {
+        history: [...s.history, snapshot(s)].slice(-HISTORY_LIMIT),
+        points,
+        segments,
+        parallels,
+        selectedPointId: s.selectedPointId === id ? null : s.selectedPointId,
+        selectedLineId: s.selectedLineId === id ? null : s.selectedLineId,
+      }
+    }),
+
+  renamePoint: (id, name) =>
+    set((s) => ({
+      points: s.points.map((p) => (p.id === id ? { ...p, name: name.trim().toUpperCase().slice(0, 2) || p.name } : p)),
+      renameTargetId: null,
+    })),
+
+  setRenameTarget: (id) => set({ renameTargetId: id }),
+  toggleUnit: () => set((s) => ({ unit: s.unit === 'unit' ? 'cm' : 'unit' })),
+  toggleLengths: () => set((s) => ({ showLengths: !s.showLengths })),
 
   toggleVisibility: (id) =>
     set((s) => ({
