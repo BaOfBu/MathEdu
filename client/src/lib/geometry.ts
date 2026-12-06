@@ -12,12 +12,74 @@ export function dist(p1: XY, p2: XY): number {
 // Grid cell size in user units (matches the canvas <pattern> tile).
 export const GRID_STEP = 40
 
-// Snap a coordinate to the nearest grid intersection so points land on clean numbers.
+// Pixels per unit and cm per unit (1 unit = 2 cm), matching the reference.
+export const GRID_PX = 40
+export const CM_PER_UNIT = 2
+
+// Soft snap: only snap when the pointer is within SNAP_TOLERANCE px of a grid node.
+const SNAP_TOLERANCE = 12
+
 export function snapToGrid(x: number, y: number): XY {
-  return {
-    x: Math.round(x / GRID_STEP) * GRID_STEP,
-    y: Math.round(y / GRID_STEP) * GRID_STEP,
+  const gx = Math.round(x / GRID_STEP) * GRID_STEP
+  const gy = Math.round(y / GRID_STEP) * GRID_STEP
+  if (Math.abs(gx - x) <= SNAP_TOLERANCE && Math.abs(gy - y) <= SNAP_TOLERANCE) {
+    return { x: gx, y: gy }
   }
+  return { x, y }
+}
+
+// Length of a segment in display units (1 grid cell = 1 unit).
+export function segmentLengthUnits(p1: XY, p2: XY): number {
+  return dist(p1, p2) / GRID_PX
+}
+
+// Display value for a length in the active unit system.
+export function toDisplayUnits(lengthPx: number, unit: 'unit' | 'cm'): number {
+  const base = lengthPx / GRID_PX
+  return unit === 'cm' ? base * CM_PER_UNIT : base
+}
+
+export function formatNumber(n: number): string {
+  const r = Math.round(n * 100) / 100
+  return Number.isInteger(r) ? String(r) : String(r)
+}
+
+export interface NamedSegment {
+  name: string
+  p1: XY
+  p2: XY
+}
+
+// Derive all named segments, including sub-segments formed by points lying on a segment
+// (e.g. D on AB yields AD and DB). Matches the reference getAllNamedSegments.
+export function getAllNamedSegments(points: Point[], segments: Segment[]): NamedSegment[] {
+  const byId = (id: string) => points.find((p) => p.id === id)
+  const result: NamedSegment[] = []
+  const seen = new Set<string>()
+
+  for (const seg of segments) {
+    const a = byId(seg.p1Id)
+    const b = byId(seg.p2Id)
+    if (!a || !b) continue
+    const push = (p1: Point, p2: Point) => {
+      const key = [p1.name, p2.name].sort().join('')
+      if (seen.has(key)) return
+      seen.add(key)
+      result.push({ name: p1.name + p2.name, p1: { x: p1.x, y: p1.y }, p2: { x: p2.x, y: p2.y } })
+    }
+    push(a, b)
+    // Points lying on this segment split it into sub-segments.
+    const onSeg = points.filter((p) => {
+      const c = p.constraint
+      if (!c || c.type !== 'segment' || c.segmentId !== seg.id) return false
+      return p.id !== a.id && p.id !== b.id
+    })
+    const ordered = [a, ...onSeg, b]
+    for (let i = 0; i < ordered.length - 1; i++) {
+      push(ordered[i], ordered[i + 1])
+    }
+  }
+  return result
 }
 
 // Relative position t of the projection of (mx,my) onto line A->B.
@@ -133,6 +195,13 @@ export function resolveConstraints(points: Point[], segments: Segment[], paralle
         if (inter) {
           pt.x = inter.x
           pt.y = inter.y
+        }
+      } else if (c.type === 'midpoint') {
+        const p1 = pts.find((p) => p.id === c.p1Id)
+        const p2 = pts.find((p) => p.id === c.p2Id)
+        if (p1 && p2) {
+          pt.x = (p1.x + p2.x) / 2
+          pt.y = (p1.y + p2.y) / 2
         }
       }
     }

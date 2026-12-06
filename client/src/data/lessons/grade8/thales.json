@@ -5,97 +5,362 @@
   "subtitle": "Chuyên đề Hình học",
   "status": "active",
   "intro": {
-    "title": "Chào mừng khám phá!",
-    "text": "Hôm nay chúng ta sẽ cùng nhau khám phá Định lí Thalès bằng cách tự tay dựng hình, tính toán và trả lời các câu hỏi. Em đã sẵn sàng chưa?",
-    "startLabel": "Bắt đầu khám phá",
-    "situation": {
-      "title": "Tình huống mở đầu: Cầu Thuận Phước (Đà Nẵng)",
-      "text": "Cây cầu dây võng Thuận Phước bắc qua sông Hàn có các sợi cáp treo thẳng đứng song song với nhau nối từ dây cáp chính xuống mặt cầu. Giả sử trên một đoạn nhịp cầu tạo thành tam giác ABC, hai sợi cáp thẳng đứng song song với cạnh đáy BC cắt hai cạnh AB, AC tại D và E (DE // BC). Nếu biết độ dài các đoạn AD, DB và AE, liệu ta có thể tính được độ dài sợi cáp EC mà không cần đo trực tiếp hay không?"
-    }
+    "badge": "Cùng khám phá",
+    "text": "Cầu Thuận Phước ở Đà Nẵng được mệnh danh là cây cầu dây văng dài nhất Việt Nam. Cầu được thiết kế độc đáo với các sợi cáp thẳng đứng song song nhau. Các đoạn thẳng DE, BC, MN... thể hiện các sợi cáp của cầu. Nếu biết độ dài các đoạn AD, DB, AE thì có thể tính độ dài EC không? Chúng ta hãy cùng khám phá ở bài học ngày hôm nay nhé!",
+    "image": "https://res.cloudinary.com/dirbcviix/image/upload/v1781348887/ChatGPT_Image_15_19_31_13_thg_6_2026_jdbon0.png",
+    "startLabel": "Bắt đầu khám phá"
   },
   "menu": [
     { "id": "learn", "label": "Bắt đầu học", "icon": "play", "enabled": true },
-    { "id": "reinforce", "label": "Củng cố", "icon": "box", "enabled": false },
-    { "id": "practice", "label": "Luyện tập", "icon": "pencil", "enabled": false },
-    { "id": "quiz", "label": "Kiểm tra", "icon": "clipboard", "enabled": false }
+    { "id": "reinforce", "label": "Củng cố", "icon": "puzzle", "enabled": true },
+    { "id": "practice", "label": "Luyện tập", "icon": "dumbbell", "enabled": true },
+    { "id": "quiz", "label": "Kiểm tra", "icon": "clipboard", "enabled": true }
   ],
-  "mission": {
-    "title": "NHIỆM VỤ",
-    "text": "Sử dụng các chức năng có ở mục CÔNG CỤ DỰNG HÌNH, hãy vẽ tam giác ABC có D, E lần lượt thuộc AB, AC sao cho DE // BC. Sau khi vẽ xong, hãy bấm vào nút \"Lưu hình\" nhé.",
-    "guide": [
-      "Chọn Điểm để tạo các điểm trên mặt phẳng.",
-      "Chọn Đoạn thẳng để nối 2 điểm bất kì lại.",
-      "Chọn Song song để vẽ đường song song với 1 đoạn thẳng bất kì qua 1 điểm bất kì.",
-      "Chọn Giao điểm để tạo ra điểm mới khi bấm vào 2 đường thẳng đang giao nhau.",
-      "Chọn Di chuyển để kéo thả các điểm trên mặt phẳng."
-    ]
-  },
-  "questions": [
+  "tabs": [
     {
-      "id": "q1",
-      "label": "Câu hỏi 1",
-      "text": "Trong hình vẽ có các đoạn thẳng nào?",
-      "placeholder": "Nhập tên các đoạn thẳng, ngăn cách bằng dấu phẩy (Ví dụ: AD, AB, AE, ...)",
-      "type": "segments",
-      "accept": ["AB", "AC", "AD", "AE", "BC", "BD", "CE", "DE"]
+      "id": 1,
+      "label": "Đoạn thẳng tỉ lệ",
+      "lockHint": "",
+      "task": {
+        "title": "Nhiệm vụ thực hành",
+        "text": "Quy ước độ dài cạnh của 1 ô vuông là 1 đơn vị. Sử dụng các chức năng có trên thanh công cụ, hãy vẽ các đoạn thẳng AB, CD lần lượt dài 6 đơn vị và 4 đơn vị. Sau khi vẽ xong, hãy bấm vào nút \"Lưu hình\".",
+        "saveCheck": "ab_cd",
+        "failTitle": "Kiểm tra lại hình vẽ",
+        "failMessage": "Em hãy kiểm tra lại các đoạn thẳng đã vẽ xem đã có đủ AB dài 6 đơn vị và CD dài 4 đơn vị chưa nhé!"
+      },
+      "questions": [
+        {
+          "id": "q1",
+          "label": "Câu hỏi 1",
+          "text": "Từ các đoạn thẳng đã vẽ, hãy dùng chức năng \"Tính toán\" ở thanh công cụ, sử dụng phép toán chia cho cặp đoạn thẳng AB và CD. Nếu đổi đơn vị sang cm thì kết quả có thay đổi không? Sử dụng chức năng \"Đổi đơn vị\" để kiểm tra nhé.",
+          "kind": "single",
+          "answerLabel": "Kết quả (khi đổi đơn vị từ ô sang cm):",
+          "placeholder": "Thay đổi / Không thay đổi"
+        },
+        {
+          "id": "q2",
+          "label": "Câu hỏi 2",
+          "text": "Em hãy vẽ thêm các đoạn thẳng EF, GH lần lượt dài 12 đơn vị và 8 đơn vị. Khi đó, dùng chức năng tính toán cho 2 cặp đoạn thẳng, hãy so sánh 2 tỉ số AB/CD và EF/GH.",
+          "kind": "single",
+          "answerLabel": "Câu trả lời của em:",
+          "placeholder": "Nhập nhận xét của em..."
+        }
+      ],
+      "practices": [
+        {
+          "id": "p1",
+          "title": "Luyện tập 1",
+          "text": "Tìm tỉ số của các cặp đoạn thẳng có độ dài như sau:",
+          "kind": "ratio",
+          "ratioItems": [
+            { "label": "a) MN = 3 cm và PQ = 9 cm;", "answer": "1/3", "hint": "Ở câu a), hai đoạn thẳng đã cùng đơn vị cm. Em hãy rút gọn tỉ số 3/9 nhé!" },
+            { "label": "b) EF = 25 cm và HK = 10 dm.", "answer": "1/4", "hint": "Ở câu b), hai đoạn thẳng EF và HK chưa có cùng đơn vị đo. Em nhớ đổi về cùng đơn vị đo (gợi ý: 1 dm = 10 cm) rồi tính lại tỉ số nhé!" }
+          ],
+          "successTitle": "Chính xác tuyệt vời!",
+          "successText": "Em đã tính đúng tỉ số của cả hai cặp đoạn thẳng và nhớ đổi về cùng đơn vị đo!"
+        },
+        {
+          "id": "p2",
+          "title": "Luyện tập 2",
+          "text": "Hãy so sánh các tỉ số sau và viết các tỉ lệ thức (nếu có):",
+          "kind": "compare",
+          "compareItems": [
+            { "label": "a) MN/PQ và IJ/KL với MN = 1.5 cm, PQ = 4.5 cm, IJ = 2 cm, KL = 6 cm;", "expected": "equal", "proportion": ["MN", "PQ", "IJ", "KL"], "hint": "Tính lại hai tỉ số MN/PQ và IJ/KL rồi so sánh và viết tỉ lệ thức nhé!" },
+            { "label": "b) AB/CD và EF/GH với AB = 4 cm, CD = 3 cm, EF = 6 cm, GH = 5 cm;", "expected": "notEqual", "hint": "Em hãy so sánh kỹ lại hai phân số 4/3 và 6/5 nhé!" },
+            { "label": "c) HQ/CK và BS/UL với HQ = 5 dm, CK = 2 m, BS = 10 dm, UL = 40 dm.", "expected": "equal", "proportion": ["HQ", "CK", "BS", "UL"], "hint": "Em hãy nhìn kỹ đơn vị của đoạn thẳng CK = 2 m và HQ = 5 dm... Gợi ý: 1 m = 10 dm." }
+          ],
+          "successTitle": "Chúc mừng em!",
+          "successText": "Xuất sắc! Em đã hoàn thành trọn vẹn phần 1 (Đoạn thẳng tỉ lệ) và nhớ đổi đơn vị chính xác. Phần 2 - Định lí Thalès đã được mở khóa! Em vẫn có thể quay lại phần 1 bất kỳ lúc nào."
+        }
+      ]
     },
     {
-      "id": "q2",
-      "label": "Câu hỏi 2",
-      "text": "Từ các đoạn thẳng vừa nêu, bạn hãy nêu 2 cặp cạnh tương ứng có trong hình?",
-      "type": "pairs",
-      "rows": 3
+      "id": 2,
+      "label": "Định lí Thalès",
+      "lockHint": "Hoàn thành phần 1 để mở khóa",
+      "task": {
+        "title": "Nhiệm vụ 2",
+        "text": "Hãy vẽ tam giác ABC có D, E lần lượt thuộc AB, AC sao cho DE // BC. Sau khi vẽ xong, hãy bấm vào nút \"Lưu hình\" nhé.",
+        "guide": [
+          "Vẽ tam giác: Dùng công cụ \"Đoạn thẳng\" để nối 3 điểm A, B, C.",
+          "Tạo điểm thuộc cạnh: Dùng công cụ \"Điểm\", bấm lên cạnh AB để tạo điểm D.",
+          "Kẻ song song: Chọn công cụ \"Song song\", bấm chọn điểm D, rồi bấm chọn cạnh BC.",
+          "Giao điểm: Chọn công cụ \"Giao điểm\", bấm chọn đường song song vừa vẽ và cạnh AC để tạo điểm E."
+        ],
+        "saveCheck": "triangle",
+        "failTitle": "Kiểm tra lại hình vẽ",
+        "failMessage": "Em hãy vẽ đầy đủ tam giác ABC, lấy điểm D trên AB, dùng công cụ \"Song song\" kẻ đường song song với BC và tạo giao điểm E trên AC rồi bấm Lưu hình nhé!"
+      },
+      "questions": [
+        {
+          "id": "q3",
+          "label": "Câu hỏi 3",
+          "text": "Sử dụng chức năng tính toán, hãy so sánh các tỉ số sau:",
+          "kind": "compare3",
+          "items": ["a) AD/DB và AE/EC", "b) AD/AB và AE/AC", "c) DB/AB và EC/AC"],
+          "step2": {
+            "text": "Chính xác! Nhưng nếu điểm D thay đổi vị trí thì hai kết quả đó có còn giống nhau nữa hay không? Bạn hãy sử dụng chức năng di chuyển, kéo thả điểm D trên đoạn AB để kiểm tra nhé.",
+            "answerLabel": "Kết quả:"
+          }
+        }
+      ],
+      "practices": [
+        {
+          "id": "p3",
+          "title": "Luyện tập 3",
+          "text": "Cho tam giác ABC có D, E lần lượt thuộc AB, AC sao cho DE // BC. Biết AD = 6 cm, AE = 4 cm, EC = 2 cm. Tính độ dài DB.",
+          "kind": "proof",
+          "proof": {
+            "lines": [
+              {
+                "parts": [
+                  { "t": "△ " },
+                  { "s": "tri" },
+                  { "t": " có: " },
+                  { "s": "d" },
+                  { "t": " ∈ " },
+                  { "s": "ab" },
+                  { "t": ", " },
+                  { "s": "e" },
+                  { "t": " ∈ " },
+                  { "s": "ac" },
+                  { "t": ", " },
+                  { "s": "de" },
+                  { "t": " // " },
+                  { "s": "bc" },
+                  { "t": " (" },
+                  { "s": "reason" },
+                  { "t": ")" }
+                ]
+              },
+              {
+                "parts": [
+                  { "t": "suy ra: " },
+                  { "s": "ratioL" },
+                  { "t": " = " },
+                  { "s": "ratioR" },
+                  { "t": " (định lí Thalès)" }
+                ]
+              },
+              {
+                "parts": [
+                  { "t": "DB = " },
+                  { "s": "formula" }
+                ]
+              },
+              {
+                "parts": [
+                  { "t": "DB = " },
+                  { "s": "result" }
+                ]
+              }
+            ]
+          },
+          "successTitle": "Chính xác tuyệt vời!",
+          "successText": "Em đã trình bày bài toán áp dụng Định lí Thalès rất chuẩn xác và tính đúng DB = 3 cm! Hệ thống sẽ tự động chuyển sang phần 3 - Định lí Thalès đảo."
+        }
+      ],
+      "discovery": {
+        "title": "Khám phá thành công!",
+        "text": "Đúng vậy! Chúng ta có thể thấy trong mọi trường hợp, nếu một đường thẳng song song với một cạnh của tam giác và cắt hai cạnh còn lại thì nó định ra trên hai cạnh đó những đoạn thẳng tương ứng tỉ lệ.",
+        "buttonLabel": "Xem chi tiết Định lí Thalès"
+      }
     },
     {
-      "id": "q3",
-      "label": "Câu hỏi 3",
-      "text": "Dựa vào các cặp cạnh đã tìm ở câu hỏi 2, hãy sử dụng \"Hộp tính toán\" thực hiện các phép tính cho những cặp cạnh tương ứng đó để tìm ra mối liên hệ của chúng.",
-      "hint": "Sử dụng các phép toán cộng, trừ, nhân, chia các đoạn tương ứng trên hình (ví dụ: so sánh AD + AB và AE + AC).",
-      "type": "calculator"
-    },
-    {
-      "id": "q4",
-      "label": "Câu hỏi 4",
-      "text": "Cho tam giác ABC có D, E lần lượt thuộc AB, AC sao cho DE // BC. Khi đó ta có các tỉ lệ thức:",
-      "type": "ratios",
-      "blanks": 3
+      "id": 3,
+      "label": "Định lí Thalès đảo",
+      "lockHint": "Hoàn thành phần 2 để mở khóa",
+      "task": {
+        "title": "Nhiệm vụ 3",
+        "text": "Hãy xóa toàn bộ hình vẽ đang có trên màn hình bằng cách bấm hoàn tác. Tiếp theo, hãy vẽ tam giác ABC, lần lượt lấy D, E trên AB, AC sao cho AD = 3/5 AB, AE = 3/5 AC.",
+        "saveCheck": null,
+        "failTitle": "",
+        "failMessage": "",
+        "question": {
+          "text": "Em có nhận xét gì về vị trí của DE và BC?",
+          "answerLabel": "Nhận xét của em:",
+          "placeholder": "Nhập nhận xét của em..."
+        }
+      },
+      "questions": [],
+      "practices": []
     }
   ],
-  "q2Patterns": [
-    [
-      { "p1": "AD", "p2": "AE" },
-      { "p1": "AB", "p2": "AC" },
-      { "p1": "BD", "p2": "CE" },
-      { "p1": "AD", "p2": "AB" },
-      { "p1": "AE", "p2": "AC" },
-      { "p1": "BD", "p2": "BC" }
-    ],
-    [
-      { "p1": "AD", "p2": "AB" },
-      { "p1": "AE", "p2": "AC" },
-      { "p1": "BD", "p2": "BC" }
-    ],
-    [
-      { "p1": "BD", "p2": "AB" },
-      { "p1": "CE", "p2": "AC" },
-      { "p1": "BD", "p2": "BC" }
-    ]
-  ],
   "theorem": {
-    "title": "ĐỊNH LÍ THALÈS",
+    "badge": "KIẾN THỨC TRỌNG TÂM",
+    "title": "Định lí Thalès trong tam giác",
     "statement": "Nếu một đường thẳng song song với một cạnh của tam giác và cắt hai cạnh còn lại thì nó định ra trên hai cạnh đó những đoạn thẳng tương ứng tỉ lệ.",
-    "ratios": ["AD/AB = AE/AC", "AD/DB = AE/EC", "DB/AB = EC/AC"]
+    "gt": "Cho △ABC, có D ∈ AB, E ∈ AC và DE ∥ BC.",
+    "ratios": [
+      { "left": ["AD", "AB"], "right": ["AE", "AC"] },
+      { "left": ["AD", "DB"], "right": ["AE", "EC"] },
+      { "left": ["DB", "AB"], "right": ["EC", "AC"] }
+    ],
+    "figureCaption": "△ABC có DE ∥ BC",
+    "okLabel": "Đã ghi nhớ Định lí Thalès"
+  },
+  "converse": {
+    "badge": "CHÚC MỪNG HOÀN THÀNH BÀI HỌC",
+    "title": "Định lí Thalès đảo trong tam giác",
+    "statement": "Nếu một đường thẳng cắt hai cạnh của một tam giác và định ra trên hai cạnh đó các đoạn thẳng tỉ lệ thì nó song song với cạnh còn lại.",
+    "gt": "Xét △ABC có D ∈ AB, E ∈ AC và có một trong các tỉ lệ thức:",
+    "ratios": [
+      { "left": ["AD", "AB"], "right": ["AE", "AC"] },
+      { "left": ["AD", "DB"], "right": ["AE", "EC"] },
+      { "left": ["DB", "AB"], "right": ["EC", "AC"] }
+    ],
+    "conclusion": "DE ∥ BC (định lí Thalès đảo)",
+    "congrats": "Chúc mừng em đã hoàn thành xuất sắc toàn bộ bài học Định lí Thalès trong tam giác!",
+    "okLabel": "Hoàn thành bài học"
   },
   "realWorld": {
-    "title": "ỨNG DỤNG THỰC TẾ: CẦU THUẬN PHƯỚC",
-    "lead": "Hãy áp dụng Định lí Thalès để trả lời cho câu hỏi đầu bài nhé!",
-    "text": "Cầu Thuận Phước ở Đà Nẵng được mệnh danh là cây cầu dây văng dài nhất Việt Nam. Cầu được thiết kế độc đáo với các sợi cáp thẳng đứng song song nhau. Các đoạn thẳng DE, BC, MN... thể hiện các sợi cáp của cầu. Nếu biết độ dài các đoạn AD, DB, AE thì có thể tính độ dài EC không?",
+    "badge": "GIẢI ĐÁP CÂU HỎI MỞ ĐẦU",
+    "title": "Quay lại bài toán Cầu Thuận Phước",
+    "text": "Cầu Thuận Phước được thiết kế với các sợi cáp thẳng đứng song song nhau (DE ∥ BC). Các đoạn thẳng DE, BC, MN... thể hiện các sợi cáp của cầu.",
+    "question": "Nếu biết độ dài các đoạn AD, DB, AE thì có thể tính độ dài EC không?",
     "image": "https://res.cloudinary.com/dirbcviix/image/upload/v1781348887/ChatGPT_Image_15_19_31_13_thg_6_2026_jdbon0.png",
-    "imageFallback": "https://images.unsplash.com/photo-1555503824-f8231401315a?q=80&w=600&auto=format&fit=crop",
+    "imageFallback": "https://placehold.co/600x240/fce7f3/db2777?text=Cau+Thuan+Phuoc",
     "options": [
-      { "id": "yes", "label": "Có, có thể tính được" },
+      { "id": "yes", "label": "Có thể tính được" },
       { "id": "no", "label": "Không thể tính được" }
     ],
-    "correctId": "yes"
+    "correctId": "yes",
+    "wrongFeedback": "Chưa chính xác! Em hãy nhớ lại Định lí Thalès: vì các sợi cáp thẳng đứng song song nhau (DE ∥ BC), chúng tạo ra các đoạn thẳng tương ứng tỉ lệ. Em hãy thử chọn lại nhé!",
+    "solution": {
+      "lead": "Theo Định lí Thalès, vì các sợi cáp thẳng đứng song song nhau (DE ∥ BC), ta có tỉ lệ thức:",
+      "ratio": ["AD", "DB", "AE", "EC"],
+      "formula": "EC = (DB · AE) / AD",
+      "congrats": "Chúc mừng bạn đã hoàn thành bài học Định lí Thalès xuất sắc!"
+    }
+  },
+  "quizzes": {
+    "reinforce": {
+      "id": "reinforce",
+      "title": "Củng cố kiến thức",
+      "questions": [
+        {
+          "id": "r1",
+          "question": "Trong tam giác ABC, nếu DE ∥ BC (D ∈ AB, E ∈ AC) thì tỉ số AD/DB bằng?",
+          "options": ["AB/AC", "AE/EC", "BC/DE", "AC/AB"],
+          "correctIndex": 1,
+          "explanation": "Theo định lí Thalès, DE ∥ BC ⟹ AD/DB = AE/EC."
+        },
+        {
+          "id": "r2",
+          "question": "Định lí Thalès: Một đường thẳng song song với một cạnh của tam giác và cắt hai cạnh còn lại thì nó...",
+          "options": [
+            "Chia tam giác thành hai phần bằng nhau",
+            "Vuông góc với cạnh còn lại",
+            "Định ra trên hai cạnh đó những đoạn thẳng tương ứng tỉ lệ",
+            "Luôn đi qua trung điểm của cạnh"
+          ],
+          "correctIndex": 2,
+          "explanation": "Đó chính là phát biểu của định lí Thalès trong tam giác."
+        },
+        {
+          "id": "r3",
+          "question": "Nếu trong △ABC có AD/DB = AE/EC (D ∈ AB, E ∈ AC) thì DE...",
+          "options": ["Song song với BC", "Bằng BC", "Cắt BC tại một điểm", "Vuông góc với BC"],
+          "correctIndex": 0,
+          "explanation": "Đây là định lí Thalès đảo: các đoạn thẳng tỉ lệ ⟹ DE ∥ BC."
+        },
+        {
+          "id": "r4",
+          "question": "Điểm M là trung điểm của đoạn AB. Tỉ số AM/MB bằng?",
+          "options": ["1/2", "2", "1", "1/3"],
+          "correctIndex": 2,
+          "explanation": "M là trung điểm ⟹ AM = MB ⟹ AM/MB = 1."
+        },
+        {
+          "id": "r5",
+          "question": "Trong △ABC, DE ∥ BC, AD = 3, DB = 6. Tỉ số AD/DB bằng?",
+          "options": ["1/3", "2", "3", "1/2"],
+          "correctIndex": 3,
+          "explanation": "AD/DB = 3/6 = 1/2."
+        }
+      ]
+    },
+    "practice": {
+      "id": "practice",
+      "title": "Luyện tập",
+      "questions": [
+        {
+          "id": "p1",
+          "question": "△ABC, DE ∥ BC, AD = 4, DB = 6, AE = 3. Tính EC?",
+          "options": ["4", "4,5", "5", "6"],
+          "correctIndex": 1,
+          "explanation": "AD/DB = AE/EC ⟹ 4/6 = 3/EC ⟹ EC = 3·6/4 = 4,5."
+        },
+        {
+          "id": "p2",
+          "question": "△ABC, DE ∥ BC, AD = 6, DB = 3, AE = 4. Tính EC?",
+          "options": ["3", "4", "2", "6"],
+          "correctIndex": 2,
+          "explanation": "AD/DB = AE/EC ⟹ 6/3 = 4/EC ⟹ EC = 4·3/6 = 2."
+        },
+        {
+          "id": "p3",
+          "question": "△ABC, M là trung điểm AB, N là trung điểm AC. Tỉ số MN/BC bằng?",
+          "options": ["1", "1/3", "2", "1/2"],
+          "correctIndex": 3,
+          "explanation": "MN là đường trung bình của △ABC ⟹ MN = BC/2 ⟹ MN/BC = 1/2."
+        },
+        {
+          "id": "p4",
+          "question": "△ABC, DE ∥ BC, AB = 10, AD = 4. Tính DB?",
+          "options": ["6", "4", "14", "2,5"],
+          "correctIndex": 0,
+          "explanation": "D ∈ AB ⟹ DB = AB − AD = 10 − 4 = 6."
+        },
+        {
+          "id": "p5",
+          "question": "△ABC, DE ∥ BC, AD/DB = 2/3, AE = 6. Tính EC?",
+          "options": ["4", "8", "12", "9"],
+          "correctIndex": 3,
+          "explanation": "AD/DB = AE/EC ⟹ 2/3 = 6/EC ⟹ EC = 6·3/2 = 9."
+        }
+      ]
+    },
+    "quiz": {
+      "id": "quiz",
+      "title": "Kiểm tra",
+      "questions": [
+        {
+          "id": "k1",
+          "question": "△ABC, DE ∥ BC, AD = 5, DB = 10, AC = 12. Tính AE?",
+          "options": ["6", "4", "8", "16"],
+          "correctIndex": 1,
+          "explanation": "AD/AB = AE/AC ⟹ 5/15 = AE/12 ⟹ AE = 12·5/15 = 4."
+        },
+        {
+          "id": "k2",
+          "question": "△ABC, DE ∥ BC, AD/DB = 1/2, AB = 9. Tính AD?",
+          "options": ["6", "4,5", "3", "1,5"],
+          "correctIndex": 2,
+          "explanation": "AD/DB = 1/2 ⟹ AD = AB/3 = 9/3 = 3."
+        },
+        {
+          "id": "k3",
+          "question": "Trong △ABC, D ∈ AB, E ∈ AC, DE ∥ BC. Phát biểu nào SAI?",
+          "options": ["AD/DB = AE/EC", "AD/AB = AE/AC", "AD/DB = AE/AC", "DE/BC = AD/AB"],
+          "correctIndex": 2,
+          "explanation": "AD/DB = AE/AC là sai; tỉ lệ đúng là AD/DB = AE/EC (hoặc AD/AB = AE/AC)."
+        },
+        {
+          "id": "k4",
+          "question": "△ABC, DE ∥ BC, AD = 3, DB = 5, AE = 4,5. Tính EC?",
+          "options": ["6", "7,5", "8", "9"],
+          "correctIndex": 1,
+          "explanation": "AD/DB = AE/EC ⟹ 3/5 = 4,5/EC ⟹ EC = 4,5·5/3 = 7,5."
+        },
+        {
+          "id": "k5",
+          "question": "△ABC, M, N lần lượt là trung điểm của AB, AC. Biết BC = 14. Tính MN?",
+          "options": ["14", "3,5", "7", "28"],
+          "correctIndex": 2,
+          "explanation": "MN là đường trung bình ⟹ MN = BC/2 = 14/2 = 7."
+        }
+      ]
+    }
   }
 }

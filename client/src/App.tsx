@@ -11,6 +11,7 @@ import AdminDashboard from './components/admin/AdminDashboard'
 import LessonMenu from './components/lesson/LessonMenu'
 import IntroOverlay from './components/lesson/IntroOverlay'
 import LessonWorkspace from './components/lesson/LessonWorkspace'
+import QuizView from './components/lesson/QuizView'
 
 function LoadingScreen() {
   return (
@@ -45,6 +46,18 @@ function WorkspaceRoute() {
   )
 }
 
+function QuizRoute() {
+  const { id, quizId } = useParams()
+  const lesson = getLesson(id ?? '')
+  const quiz = lesson?.quizzes?.[quizId ?? '']
+  if (!lesson || !quiz) return <Navigate to={`/lesson/${id}`} replace />
+  return (
+    <div className="min-h-screen bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
+      <QuizView lessonId={lesson.id} quiz={quiz} />
+    </div>
+  )
+}
+
 function ShellRoutes() {
   return (
     <AppShell>
@@ -75,6 +88,7 @@ export default function App() {
         <Route path="/lesson/:id" element={<LessonMenuRoute />} />
         <Route path="/lesson/:id/intro" element={<IntroRoute />} />
         <Route path="/lesson/:id/workspace" element={<WorkspaceRoute />} />
+        <Route path="/lesson/:id/quiz/:quizId" element={<QuizRoute />} />
         <Route path="*" element={<ShellRoutes />} />
       </Routes>
     </BrowserRouter>

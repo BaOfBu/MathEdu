@@ -1,81 +1,88 @@
-import { useState } from 'react'
 import GeometryCanvas from '../geometry/GeometryCanvas'
 import Toast from '../geometry/Toast'
 import LessonSidebar from './LessonSidebar'
-import MissionPanel from './MissionPanel'
-import QuestionButtons from './QuestionButtons'
-import QuestionPanel from './QuestionPanel'
-import QuestionPanel2 from './QuestionPanel2'
-import QuestionPanel3 from './QuestionPanel3'
-import QuestionPanel4 from './QuestionPanel4'
+import TabBar from './TabBar'
+import ActionButtons from './ActionButtons'
+import TaskModal from './TaskModal'
+import QuestionBubble from './QuestionBubble'
+import PracticeModal from './PracticeModal'
 import CalculatorPanel from './CalculatorPanel'
 import ErrorStatsPanel from './ErrorStatsPanel'
 import DiscoveryModal from './DiscoveryModal'
 import TheoremModal from './TheoremModal'
+import ConverseModal from './ConverseModal'
 import BridgeModal from './BridgeModal'
 import Celebration from './Celebration'
 import { useGeometry } from '../../store/geometry'
 import { useLesson } from '../../store/lesson'
-import type { LessonContent, LessonQuestion } from '../../types'
+import type { LessonContent } from '../../types'
 
 export default function LessonWorkspace({ lesson }: { lesson: LessonContent }) {
-  const [missionOpen, setMissionOpen] = useState(true)
-  const saved = useGeometry((s) => s.saved)
-
+  const showToast = useGeometry((s) => s.showToast)
   const openPanel = useLesson((s) => s.openPanel)
   const setOpenPanel = useLesson((s) => s.setOpenPanel)
+  const activeTab = useLesson((s) => s.activeTab)
+  const setActiveTab = useLesson((s) => s.setActiveTab)
   const modals = useLesson((s) => s.modals)
   const openModal = useLesson((s) => s.openModal)
+  const markQuestionDone = useLesson((s) => s.markQuestionDone)
+  const markPracticeDone = useLesson((s) => s.markPracticeDone)
+  const unlockTab2 = useLesson((s) => s.unlockTab2)
+  const unlockTab3 = useLesson((s) => s.unlockTab3)
   const celebrating = useLesson((s) => s.celebrating)
 
-  const q = (id: string): LessonQuestion => lesson.questions.find((x) => x.id === id)!
+  const tab = lesson.tabs.find((t) => t.id === activeTab)!
+  const closePanel = () => setOpenPanel(null)
+
+  function onQuestionDone(id: string) {
+    markQuestionDone(id)
+    if (id === 'q3') {
+      openModal('discovery')
+    }
+  }
+
+  function onPracticeDone(id: string) {
+    markPracticeDone(id)
+    if (id === 'p2') {
+      unlockTab2()
+      setActiveTab(2)
+      showToast('Phần 2 - Định lí Thalès đã được mở khóa!')
+    } else if (id === 'p3') {
+      unlockTab3()
+      setActiveTab(3)
+      showToast('Chào mừng đến phần Định lí Thalès đảo! Hãy bấm vào "Nhiệm vụ 3" ở góc phải.')
+    }
+  }
+
+  const question = tab.questions.find((q) => q.id === openPanel)
+  const practice = tab.practices.find((p) => p.id === openPanel)
 
   return (
-    <main className="flex-1 flex flex-col lg:flex-row overflow-hidden">
-      <LessonSidebar lesson={lesson} />
+    <main className="flex-1 flex flex-col overflow-hidden">
+      <TabBar tabs={lesson.tabs} lessonId={lesson.id} />
+      <div className="flex-1 flex flex-col lg:flex-row overflow-hidden">
+        <LessonSidebar lesson={lesson} />
 
-      <section className="flex-1 relative overflow-hidden bg-slate-50 dark:bg-slate-950 h-[500px] lg:h-auto">
-        <GeometryCanvas />
-        <Toast />
+        <section className="flex-1 relative overflow-hidden h-[500px] lg:h-auto">
+          <GeometryCanvas />
+          <Toast />
 
-        <button
-          onClick={() => setMissionOpen((o) => !o)}
-          className="absolute top-4 left-4 z-30 flex items-center gap-2 px-4 py-2.5 bg-amber-600/90 hover:bg-amber-500 text-white text-xs font-bold rounded-xl shadow-lg transition-all active:scale-95"
-        >
-          <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
-          </svg>
-          Nhiệm vụ
-        </button>
-        {missionOpen && <MissionPanel mission={lesson.mission} onClose={() => setMissionOpen(false)} />}
+          <ActionButtons />
 
-        {saved && <QuestionButtons />}
+          {openPanel === 'task' && <TaskModal task={tab.task} tabId={tab.id} onClose={closePanel} />}
+          {question && <QuestionBubble question={question} onClose={closePanel} onDone={() => onQuestionDone(question.id)} />}
+          {practice && <PracticeModal practice={practice} onClose={closePanel} onDone={() => onPracticeDone(practice.id)} />}
+          {openPanel === 'calc' && <CalculatorPanel onClose={closePanel} />}
+          {openPanel === 'errors' && <ErrorStatsPanel onClose={closePanel} />}
 
-        <button
-          onClick={() => setOpenPanel('errors')}
-          className="absolute bottom-4 left-4 z-30 flex items-center gap-2 px-3 py-2 bg-slate-800/90 hover:bg-slate-700 text-slate-300 text-[11px] font-bold rounded-xl shadow-lg transition-all active:scale-95"
-        >
-          <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10" />
-          </svg>
-          Thống kê lỗi
-        </button>
+          {modals.discovery && tab.discovery && <DiscoveryModal discovery={tab.discovery} />}
+          {modals.theorem && <TheoremModal theorem={lesson.theorem} />}
+          {modals.converse && <ConverseModal converse={lesson.converse} onOk={() => openModal('bridge')} />}
+          {modals.bridge && <BridgeModal realWorld={lesson.realWorld} />}
 
-        {openPanel === 'q1' && <QuestionPanel question={q('q1')} onClose={() => setOpenPanel(null)} />}
-        {openPanel === 'q2' && <QuestionPanel2 question={q('q2')} patterns={lesson.q2Patterns} onClose={() => setOpenPanel(null)} />}
-        {openPanel === 'q3' && (
-          <QuestionPanel3 question={q('q3')} onOpenCalculator={() => setOpenPanel('calc')} onClose={() => setOpenPanel(null)} />
-        )}
-        {openPanel === 'q4' && <QuestionPanel4 question={q('q4')} onClose={() => setOpenPanel(null)} />}
-        {openPanel === 'calc' && <CalculatorPanel onClose={() => setOpenPanel(null)} />}
-        {openPanel === 'errors' && <ErrorStatsPanel onClose={() => setOpenPanel(null)} />}
-
-        {modals.discovery && <DiscoveryModal />}
-        {modals.theoremFinal && <TheoremModal theorem={lesson.theorem} onOk={() => openModal('bridge')} />}
-        {modals.bridge && <BridgeModal realWorld={lesson.realWorld} />}
-
-        {celebrating && <Celebration />}
-      </section>
+          {celebrating && <Celebration />}
+        </section>
+      </div>
     </main>
   )
 }

@@ -2,7 +2,6 @@ import { describe, it, expect } from 'vitest'
 import {
   dist,
   snapToGrid,
-  GRID_STEP,
   projectPointOntoSegment,
   getLineIntersection,
   calculateParallelCoords,
@@ -20,20 +19,17 @@ describe('dist', () => {
   })
 })
 
-describe('snapToGrid', () => {
-  it('snaps to the nearest grid intersection', () => {
+describe('snapToGrid (soft snap)', () => {
+  it('snaps when within tolerance of a grid node', () => {
     expect(snapToGrid(0, 0)).toEqual({ x: 0, y: 0 })
     expect(snapToGrid(12, 33)).toEqual({ x: 0, y: 40 })
     expect(snapToGrid(40, 80)).toEqual({ x: 40, y: 80 })
-    expect(snapToGrid(58, 22)).toEqual({ x: 40, y: 40 })
+    expect(snapToGrid(45, 38)).toEqual({ x: 40, y: 40 })
   })
 
-  it('always returns multiples of GRID_STEP', () => {
-    for (const [x, y] of [[7, 13], [99, 41], [200, 201], [1, 1]] as const) {
-      const s = snapToGrid(x, y)
-      expect(s.x % GRID_STEP).toBe(0)
-      expect(s.y % GRID_STEP).toBe(0)
-    }
+  it('does not snap when far from any grid node', () => {
+    expect(snapToGrid(58, 22)).toEqual({ x: 58, y: 22 })
+    expect(snapToGrid(7, 13)).toEqual({ x: 7, y: 13 })
   })
 })
 
@@ -120,6 +116,16 @@ describe('resolveConstraints', () => {
     const x = resolved.find((p) => p.id === 'px')
     expect(x!.x).toBeCloseTo(5)
     expect(x!.y).toBeCloseTo(5)
+  })
+
+  it('resolves a midpoint to the middle of its two points', () => {
+    const A: Point = { id: 'pa', name: 'A', x: 0, y: 0, visible: true, constraint: null }
+    const B: Point = { id: 'pb', name: 'B', x: 10, y: 8, visible: true, constraint: null }
+    const M: Point = { id: 'pm', name: 'M', x: 0, y: 0, visible: true, constraint: { type: 'midpoint', p1Id: 'pa', p2Id: 'pb' } }
+    const resolved = resolveConstraints([A, B, M], [], [])
+    const m = resolved.find((p) => p.id === 'pm')
+    expect(m!.x).toBeCloseTo(5)
+    expect(m!.y).toBeCloseTo(4)
   })
 })
 

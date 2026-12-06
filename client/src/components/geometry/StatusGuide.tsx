@@ -39,6 +39,17 @@ export default function StatusGuide() {
       }
       break
     }
+    case 'midpoint': {
+      if (selectedPointId === null) msg = 'Chế độ trung điểm: Nhấp chọn ĐIỂM ĐẦU TIÊN.'
+      else {
+        const pt = points.find((p) => p.id === selectedPointId)
+        msg = `Chế độ trung điểm: Đang chọn điểm ${pt ? pt.name : ''}. Nhấp chọn ĐIỂM THỨ HAI để tạo trung điểm.`
+      }
+      break
+    }
+    case 'delete':
+      msg = 'Chế độ xóa: Nhấp vào điểm, đoạn thẳng hoặc đường song song để xóa.'
+      break
   }
 
   return (

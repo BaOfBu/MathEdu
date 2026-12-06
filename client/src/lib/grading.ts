@@ -1,40 +1,5 @@
-import { dist } from './geometry'
-import type { Pattern } from '../types'
-
-export interface Q1Result {
-  correct: boolean
-  extraToken?: string
-  missing?: boolean
-  reason?: string
-}
-
-export interface Q2Row {
-  id: number
-  c1: string
-  c2: string
-}
-
-export interface Q2Result {
-  rowStatus: boolean[]
-  matchedPatterns: (number | null)[]
-  allCorrect: boolean
-  wrongRows: Q2Row[]
-}
-
-export interface EqObj {
-  s1: string
-  s2: string
-  s3: string
-  s4: string
-}
-
-export interface Q4Result {
-  cats: (number | null)[]
-  allValid: boolean
-  distinct: boolean
-  allCorrect: boolean
-  invalid: boolean[]
-}
+// Grading predicates for the 3-tab Thales lesson.
+// Ported from thales_update.html and refactored to pure functions.
 
 export function removeAccents(str: string): string {
   return str
@@ -47,217 +12,209 @@ export function removeAccents(str: string): string {
 }
 
 function normSeg(s: string): string {
-  return s.split('').sort().join('')
+  return s.toUpperCase().split('').sort().join('')
 }
 
-// ---------- Question 1: list of segments ----------
-export function gradeQ1(input: string, accept: string[]): Q1Result {
-  const targetSet = new Set(accept)
-  const rawTokens = input
+// ---------- Meaning predicates ----------
+
+export function hasNoChangeMeaning(input: string): boolean {
+  const s = removeAccents(input)
+  return /khong (thay doi|doi|bien doi|co thay|co doi|thay)|giu nguyen|nhu cu|van vay|van khong thay|khong thay doi/.test(s)
+}
+
+export function hasEqualMeaning(input: string): boolean {
+  const s = removeAccents(input)
+  return /bang nhau|giong nhau|bang|giong|trung nhau|dong nhat|van bang|khong thay doi/.test(s)
+}
+
+export function hasNotEqualMeaning(input: string): boolean {
+  const s = removeAccents(input)
+  return /khong bang|khong giong|khac nhau|khong truc|khong con|het bang|khac/.test(s)
+}
+
+export function hasParallelMeaning(input: string): boolean {
+  const raw = input
+  const s = removeAccents(raw)
+  const hasMark = /song song|\/\/|∥/.test(raw) || /song song/.test(s)
+  if (!hasMark) return false
+  if (/khong song song|khong thuc|khong phai song song|khong vuong/.test(s)) return false
+  const segs = raw.toUpperCase().match(/[A-Z]{2}/g) || []
+  if (segs.length >= 2) {
+    const set = new Set(segs.map(normSeg))
+    if (!set.has(normSeg('DE')) || !set.has(normSeg('BC'))) return false
+  }
+  return true
+}
+
+// Checks that the input contains a proportion a/b = c/d (with swaps/inversions).
+// Each segment may be written in either order (e.g. "UL" or "LU").
+export function hasProportionText(input: string, a: string, b: string, c: string, d: string): boolean {
+  const s = removeAccents(input).replace(/\s+/g, '').toUpperCase()
+  const rev = (x: string) => x[1] + x[0]
+  const forms: [string, string, string, string][] = [
+    [a, b, c, d],
+    [c, d, a, b],
+    [b, a, d, c],
+    [d, c, b, a],
+    [a, c, b, d],
+    [b, d, a, c],
+    [d, b, c, a],
+    [c, a, d, b],
+  ]
+  const opts = (x: string) => [x, rev(x)]
+  for (const [p, q, r, t] of forms) {
+    for (const p1 of opts(p))
+      for (const q1 of opts(q))
+        for (const r1 of opts(r))
+          for (const t1 of opts(t)) {
+            if (s.includes(`${p1}/${q1}=${r1}/${t1}`)) return true
+          }
+  }
+  return false
+}
+
+// Accepts "a/b" or a decimal, compared to target within tolerance.
+export function isApproxRatio(input: string, target: number, tol = 0.015): boolean {
+  const s = input.trim()
+  if (!s) return false
+  const frac = s.match(/^(-?\d+(?:\.\d+)?)\s*\/\s*(-?\d+(?:\.\d+)?)$/)
+  let val: number | null = null
+  if (frac) {
+    const num = parseFloat(frac[1])
+    const den = parseFloat(frac[2])
+    if (den !== 0) val = num / den
+  } else {
+    const f = parseFloat(s.replace(',', '.'))
+    if (!isNaN(f)) val = f
+  }
+  if (val === null) return false
+  return Math.abs(val - target) <= tol
+}
+
+// ---------- Exercise 3 (proof) grading ----------
+
+export interface ProofResult {
+  slotStatus: Record<string, boolean>
+  allCorrect: boolean
+  reason?: string
+}
+
+function ratioParts(r: string): [string, string] | null {
+  const s = r.toUpperCase().replace(/\s+/g, '')
+  const m = s.match(/^([A-Z]{2})[\/:]([A-Z]{2})$/)
+  if (!m) return null
+  return [normSeg(m[1]), normSeg(m[2])]
+}
+
+function gradeRatioPair(L: string, R: string): boolean {
+  const lp = ratioParts(L)
+  const rp = ratioParts(R)
+  if (!lp || !rp) return false
+  const [a, b] = lp
+  const [c, d] = rp
+  const valid = new Set([
+    [normSeg('AD'), normSeg('EC')].sort().join(''),
+    [normSeg('DB'), normSeg('AE')].sort().join(''),
+  ])
+  const prod1 = [a, d].sort().join('')
+  const prod2 = [b, c].sort().join('')
+  return valid.has(prod1) && valid.has(prod2)
+}
+
+function gradeFormula(input: string): boolean {
+  const s = input
     .toUpperCase()
-    .split(/[,\s;+\-/]+/)
-    .map((t) => t.trim())
-    .filter((t) => t.length > 0)
-
-  const userSet = new Set<string>()
-  const extraTokens: string[] = []
-
-  rawTokens.forEach((token) => {
-    if (token.length !== 2 || !/^[A-Z]{2}$/.test(token)) {
-      extraTokens.push(token)
-    } else {
-      const sortedSegment = normSeg(token)
-      userSet.add(sortedSegment)
-      if (!targetSet.has(sortedSegment)) extraTokens.push(token)
-    }
-  })
-
-  if (extraTokens.length > 0) {
-    return {
-      correct: false,
-      extraToken: extraTokens[0],
-      reason: `Nhập thừa đoạn thẳng không tồn tại: "${extraTokens[0]}"`,
-    }
-  }
-  if (userSet.size < targetSet.size) {
-    return {
-      correct: false,
-      missing: true,
-      reason: `Thiếu đoạn thẳng (chỉ có ${userSet.size}/${targetSet.size} đoạn thẳng đúng)`,
-    }
-  }
-  return { correct: true }
+    .replace(/\s+/g, '')
+    .replace(/\./g, '*')
+    .replace(/:/g, '/')
+    .replace(/X/g, '*')
+  return s === 'AD*EC/AE'
 }
 
-// ---------- Question 2: pairs of corresponding sides ----------
-export function normalizeCell(str: string): string | null {
-  if (!str) return null
-  const tokens = str
-    .toUpperCase()
-    .split(/[,\s;+\-/]+/)
-    .map((t) => t.trim())
-    .filter((t) => t.length > 0)
-  if (tokens.length !== 2) return null
-  const seg1 = normSeg(tokens[0])
-  const seg2 = normSeg(tokens[1])
-  return [seg1, seg2].sort().join(',')
-}
-
-function pairKey(a: string, b: string): string {
-  return [normSeg(a), normSeg(b)].sort().join(',')
-}
-
-export function rowMatchesPattern(n1: string | null, n2: string | null, patterns: Pattern[][], pIndex: number): boolean {
-  if (!n1 || !n2 || n1 === n2) return false
-  const options = patterns[pIndex]
-  const pairSet = new Set(options.map((o) => pairKey(o.p1, o.p2)))
-  return pairSet.has(n1) && pairSet.has(n2)
-}
-
-function permutations(arr: number[]): number[][] {
-  if (arr.length <= 1) return [arr]
-  const result: number[][] = []
-  for (let i = 0; i < arr.length; i++) {
-    const current = arr[i]
-    const remaining = arr.slice(0, i).concat(arr.slice(i + 1))
-    for (const sub of permutations(remaining)) {
-      result.push([current].concat(sub))
-    }
-  }
-  return result
-}
-
-export function gradeQ2(
-  rows: Q2Row[],
-  patterns: Pattern[][],
-  prevRowStatus: boolean[],
-  prevMatchedPatterns: (number | null)[],
-): Q2Result {
-  const rowStatus = [...prevRowStatus]
-  const matchedPatterns = [...prevMatchedPatterns]
-  const remainingRows = rows.filter((r, i) => !rowStatus[i])
-  const remainingPatterns = [0, 1, 2].filter((p) => !matchedPatterns.includes(p))
-  const newlyMatched: number[] = []
-
-  if (remainingRows.length > 0 && remainingPatterns.length > 0) {
-    const normalized = remainingRows.map((r) => ({
-      id: r.id,
-      n1: normalizeCell(r.c1),
-      n2: normalizeCell(r.c2),
-    }))
-    const perms = permutations(remainingPatterns)
-    let bestMatches: { rowId: number; patternIdx: number }[] = []
-    let maxMatch = -1
-    for (const perm of perms) {
-      const cur: { rowId: number; patternIdx: number }[] = []
-      let count = 0
-      for (let j = 0; j < normalized.length; j++) {
-        const rowData = normalized[j]
-        const patIdx = perm[j]
-        if (rowMatchesPattern(rowData.n1, rowData.n2, patterns, patIdx)) {
-          cur.push({ rowId: rowData.id, patternIdx: patIdx })
-          count++
-        }
-      }
-      if (count > maxMatch) {
-        maxMatch = count
-        bestMatches = cur
-      }
-    }
-    bestMatches.forEach((m) => {
-      rowStatus[m.rowId] = true
-      matchedPatterns[m.rowId] = m.patternIdx
-      newlyMatched.push(m.rowId)
-    })
-  }
-
-  const allCorrect = rowStatus.every((s) => s === true)
-  const wrongRows = remainingRows.filter((r) => !newlyMatched.includes(r.id) && (r.c1 || r.c2))
-  return { rowStatus, matchedPatterns, allCorrect, wrongRows }
-}
-
-// ---------- Question 4: three ratios ----------
-export function normalizeEquation(eq: string): EqObj | null {
-  if (!eq) return null
-  const clean = eq.toUpperCase().replace(/\s+/g, '')
-  const parts = clean.split('=')
-  if (parts.length !== 2) return null
-  const ratio1 = parts[0].split('/')
-  const ratio2 = parts[1].split('/')
-  if (ratio1.length !== 2 || ratio2.length !== 2) return null
-  return {
-    s1: normSeg(ratio1[0]),
-    s2: normSeg(ratio1[1]),
-    s3: normSeg(ratio2[0]),
-    s4: normSeg(ratio2[1]),
-  }
-}
-
-function isEqualSet(arr1: string[], arr2: string[]): boolean {
-  if (arr1.length !== arr2.length) return false
-  const s1 = [...arr1].sort()
-  const s2 = [...arr2].sort()
-  return s1.every((v, i) => v === s2[i])
-}
-
-export function getCategory(eqObj: EqObj | null): number | null {
-  if (!eqObj) return null
-  const { s1, s2, s3, s4 } = eqObj
-  const p1 = [s1, s4].sort()
-  const p2 = [s2, s3].sort()
-
-  if ((isEqualSet(p1, ['AC', 'AD']) && isEqualSet(p2, ['AB', 'AE'])) ||
-    (isEqualSet(p1, ['AB', 'AE']) && isEqualSet(p2, ['AC', 'AD']))) {
-    return 1
-  }
-
-  if ((isEqualSet(p1, ['AD', 'CE']) && isEqualSet(p2, ['BD', 'AE'])) ||
-    (isEqualSet(p1, ['BD', 'AE']) && isEqualSet(p2, ['AD', 'CE']))) {
-    return 2
-  }
-
-  if ((isEqualSet(p1, ['BD', 'AC']) && isEqualSet(p2, ['AB', 'CE'])) ||
-    (isEqualSet(p1, ['AB', 'CE']) && isEqualSet(p2, ['BD', 'AC']))) {
-    return 3
-  }
-
-  const literalStr = `${s1}/${s2}=${s3}/${s4}`
-  const reverseLiteralStr = `${s3}/${s4}=${s1}/${s2}`
-  if (literalStr === 'BD/AD=CE/AC' || reverseLiteralStr === 'BD/AD=CE/AC') return 2
-
-  return null
-}
-
-export function gradeQ4(blanks: string[]): Q4Result {
-  const eqs = blanks.map(normalizeEquation)
-  const cats = eqs.map(getCategory)
-  const invalid = cats.map((c) => !c)
-  const allValid = !invalid.some(Boolean)
-  const distinct = allValid && new Set(cats).size === 3
-  const allCorrect = distinct
-  return { cats, allValid, distinct, allCorrect, invalid }
-}
-
-// ---------- Calculator (Question 3) ----------
-export function calculateSide(expr: string, points: { name: string; x: number; y: number }[]): string {
-  if (!expr || !expr.trim()) return '---'
-  let sanitized = expr.toUpperCase().replace(/\s+/g, '')
-  sanitized = sanitized.replace(/[A-Z]{2}/g, (match) => {
-    const p1 = points.find((p) => p.name === match[0])
-    const p2 = points.find((p) => p.name === match[1])
-    if (p1 && p2) return (dist(p1, p2) / 40).toFixed(4)
-    return '0'
-  })
-  sanitized = sanitized.replace(/X/g, '*').replace(/:/g, '/')
-  sanitized = sanitized.replace(/[^0-9\+\-\*\/\(\)\.]/g, '')
+function gradeResult(input: string): boolean {
+  const raw = input.trim()
+  if (!/3\s*$/.test(raw)) return false
+  const parts = raw.split('=')
+  const expr = (parts.length > 1 ? parts[0] : raw).trim()
+  const sanitized = expr.toUpperCase().replace(/\s+/g, '').replace(/\./g, '*').replace(/:/g, '/').replace(/X/g, '*')
+  if (!sanitized) return false
   try {
     // eslint-disable-next-line no-new-func
-    const res = Function('"use strict"; return (' + sanitized + ')')()
-    if (typeof res === 'number' && !isNaN(res)) return Number(res.toFixed(2)).toString()
-  } catch (e) {
-    return '---'
+    const val = Function('"use strict"; return (' + sanitized + ')')()
+    return Math.abs(val - 3) < 1e-6
+  } catch {
+    return false
   }
-  return '---'
+}
+
+const REASON_OK = /gt|gia thiet|giá thiết|de bai|đề bài|giả thiết/i
+
+export function gradeProof(values: Record<string, string>): ProofResult {
+  const v = (k: string) => (values[k] ?? '').trim()
+  const status: Record<string, boolean> = {}
+
+  status.tri = v('tri').toUpperCase().replace(/\s+/g, '').split('').sort().join('') === 'ABC'
+  status.d = v('d').toUpperCase() === 'D'
+  status.ab = normSeg(v('ab')) === normSeg('AB')
+  status.e = v('e').toUpperCase() === 'E'
+  status.ac = normSeg(v('ac')) === normSeg('AC')
+  status.de = normSeg(v('de')) === normSeg('DE')
+  status.bc = normSeg(v('bc')) === normSeg('BC')
+  status.reason = REASON_OK.test(v('reason'))
+  status.ratioL = gradeRatioPair(v('ratioL'), v('ratioR'))
+  status.ratioR = status.ratioL
+  status.formula = gradeFormula(v('formula'))
+  status.result = gradeResult(v('result'))
+
+  const allCorrect = Object.values(status).every(Boolean)
+  let reason: string | undefined
+  if (!allCorrect) {
+    const first = Object.keys(status).find((k) => !status[k])
+    const hints: Record<string, string> = {
+      tri: 'Tam giác phải gồm 3 đỉnh A, B, C.',
+      d: 'Điểm D thuộc cạnh AB.',
+      ab: 'D thuộc cạnh AB.',
+      e: 'Điểm E thuộc cạnh AC.',
+      ac: 'E thuộc cạnh AC.',
+      de: 'Đoạn DE song song BC.',
+      bc: 'Đoạn DE song song BC.',
+      reason: 'Lý do ở đây là "giả thiết" (gt).',
+      ratioL: 'Tỉ lệ thức đúng là AD/DB = AE/EC (định lí Thalès).',
+      ratioR: 'Tỉ lệ thức đúng là AD/DB = AE/EC (định lí Thalès).',
+      formula: 'Từ AD/DB = AE/EC suy ra DB = AD·EC/AE.',
+      result: 'DB = 6·2/4 = 3 (cm).',
+    }
+    reason = first ? hints[first] : undefined
+  }
+  return { slotStatus: status, allCorrect, reason }
+}
+
+// ---------- Calculator ----------
+
+export interface NamedSeg {
+  name: string
+  length: number
+}
+
+export function evaluateExpr(expr: string, named: NamedSeg[]): number | null {
+  if (!expr || !expr.trim()) return null
+  let s = expr.toUpperCase().replace(/\s+/g, '')
+  s = s.replace(/[A-Z]{2}/g, (match) => {
+    const seg = named.find((n) => n.name === match || n.name === match[1] + match[0])
+    if (seg) return '(' + seg.length.toFixed(4) + ')'
+    return '0'
+  })
+  s = s.replace(/X/g, '*').replace(/:/g, '/')
+  s = s.replace(/[^0-9\+\-\*\/\(\)\.]/g, '')
+  if (!s) return null
+  try {
+    // eslint-disable-next-line no-new-func
+    const res = Function('"use strict"; return (' + s + ')')()
+    if (typeof res === 'number' && !isNaN(res) && isFinite(res)) return res
+  } catch {
+    return null
+  }
+  return null
 }
 
 export function detectOperator(left: string, right: string): string | null {
@@ -267,10 +224,4 @@ export function detectOperator(left: string, right: string): string | null {
   if (combined.includes('-')) return '-'
   if (combined.includes('+')) return '+'
   return null
-}
-
-export const CALC_MATCH = {
-  equal: /bang|giong|nhu nhau|trung|dong nhat/,
-  notEqual: /khong|ko|khac|thay doi|k bang|k giong|k con|het/,
-  stillEqual: /co|van|giong|bang|nhu nhau|trung/,
 }

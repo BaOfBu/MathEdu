@@ -2,11 +2,45 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 const LEVELS = [
-  { id: 'THCS', name: 'Trung học cơ sở', desc: 'Lớp 6 - 9' },
-  { id: 'THPT', name: 'Trung học phổ thông', desc: 'Lớp 10 - 12' },
+  { id: 'TH', name: 'Tiểu học', desc: 'Lớp 1 - 5', gradient: 'from-green-400 to-emerald-500', hoverBorder: 'hover:border-green-400', icon: 'child' },
+  { id: 'THCS', name: 'Trung học cơ sở', desc: 'Lớp 6 - 9', gradient: 'from-blue-400 to-indigo-500', hoverBorder: 'hover:border-blue-400', icon: 'graduate' },
+  { id: 'THPT', name: 'Trung học phổ thông', desc: 'Lớp 10 - 12', gradient: 'from-purple-400 to-pink-500', hoverBorder: 'hover:border-purple-400', icon: 'university' },
 ]
 
+function LevelIcon({ id, className }: { id: string; className?: string }) {
+  switch (id) {
+    case 'child':
+      return (
+        <svg className={className} viewBox="0 0 24 24" fill="currentColor">
+          <circle cx="12" cy="8" r="4" />
+          <path d="M5 21a7 7 0 0114 0v1H5v-1z" />
+        </svg>
+      )
+    case 'graduate':
+      return (
+        <svg className={className} viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12 3L1 9l11 6 9-4.91V17h2V9L12 3zM5 13.18v4C5 18.6 8.13 20 12 20s7-1.4 7-2.82v-4L12 17l-7-3.82z" />
+        </svg>
+      )
+    case 'university':
+      return (
+        <svg className={className} viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12 2L2 7h20L12 2zM4 9v10h3V9H4zm5.5 0v10h3V9h-3zm5.5 0v10h3V9h-3zM2 21v2h20v-2H2z" />
+        </svg>
+      )
+    default:
+      return null
+  }
+}
+
 const CLASSES: Record<string, { id: number; name: string; desc: string; featured?: boolean }[]> = {
+  TH: [
+    { id: 1, name: 'Toán Lớp 1', desc: 'Số đến 10, Hình học cơ bản & Đo lường' },
+    { id: 2, name: 'Toán Lớp 2', desc: 'Số đến 100, Phép cộng trừ & Hình học' },
+    { id: 3, name: 'Toán Lớp 3', desc: 'Số đến 1000, Phép nhân chia & Đo lường' },
+    { id: 4, name: 'Toán Lớp 4', desc: 'Số tự nhiên, Phân số & Hình học' },
+    { id: 5, name: 'Toán Lớp 5', desc: 'Số thập phân, Phân số & Hình học' },
+  ],
   THCS: [
     { id: 6, name: 'Toán Lớp 6', desc: 'Số tự nhiên, Phân số & Hình học trực quan' },
     { id: 7, name: 'Toán Lớp 7', desc: 'Số hữu tỉ, Tam giác bằng nhau & Xác suất' },
@@ -73,15 +107,20 @@ export default function CoursesView() {
 
       {/* Level */}
       {!level && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {LEVELS.map((l) => (
             <button
               key={l.id}
               onClick={() => setLevel(l.id)}
-              className={`${card} border-slate-200 dark:border-slate-800 hover:border-pink-400 hover:shadow-lg p-6 text-left cursor-pointer`}
+              className={`group flex flex-col h-60 rounded-2xl overflow-hidden border-2 border-transparent shadow-sm hover:shadow-xl hover:-translate-y-1 active:scale-95 transition-all cursor-pointer ${l.hoverBorder}`}
             >
-              <h3 className="font-bold text-lg text-slate-900 dark:text-slate-100">{l.name}</h3>
-              <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">{l.desc}</p>
+              <div className={`h-[60%] bg-gradient-to-br ${l.gradient} flex items-center justify-center`}>
+                <LevelIcon id={l.icon} className="h-16 w-16 text-white drop-shadow-md group-hover:scale-110 transition-transform" />
+              </div>
+              <div className="h-[40%] flex flex-col items-center justify-center p-4 text-center bg-white dark:bg-slate-900">
+                <h3 className="font-bold text-lg text-slate-900 dark:text-slate-100">{l.name}</h3>
+                <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">{l.desc}</p>
+              </div>
             </button>
           ))}
         </div>
@@ -101,11 +140,7 @@ export default function CoursesView() {
               <button
                 key={c.id}
                 onClick={() => setClassNum(c.id)}
-                className={`${card} ${
-                  c.featured
-                    ? 'border-pink-400 ring-2 ring-pink-200 dark:ring-pink-900'
-                    : 'border-slate-200 dark:border-slate-800 hover:border-pink-400'
-                } p-6 text-left cursor-pointer`}
+                className={`${card} border-slate-200 dark:border-slate-800 hover:border-pink-400 hover:shadow-lg hover:-translate-y-1 active:scale-95 p-6 text-left cursor-pointer`}
               >
                 <div className="flex items-center justify-between mb-3">
                   <span className="w-11 h-11 rounded-xl bg-pink-100 dark:bg-pink-950 text-pink-600 dark:text-pink-400 font-bold flex items-center justify-center text-lg">

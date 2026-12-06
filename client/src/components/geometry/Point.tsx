@@ -14,33 +14,42 @@ export default function Point({ point, x, y, onStartDrag }: Props) {
   const selectedPointId = useGeometry((s) => s.selectedPointId)
   const selectPoint = useGeometry((s) => s.selectPoint)
   const addSegment = useGeometry((s) => s.addSegment)
+  const addMidpoint = useGeometry((s) => s.addMidpoint)
   const clearSelection = useGeometry((s) => s.clearSelection)
-  const toggleVisibility = useGeometry((s) => s.toggleVisibility)
+  const setRenameTarget = useGeometry((s) => s.setRenameTarget)
+  const deleteObject = useGeometry((s) => s.deleteObject)
   const showToast = useGeometry((s) => s.showToast)
 
   const isSelected = point.id === selectedPointId
-  const isConstrainedSeg = point.constraint?.type === 'segment'
   const isConstrainedInter = point.constraint?.type === 'intersection'
+  const isConstrainedMid = point.constraint?.type === 'midpoint'
 
-  const fillClass = isSelected
-    ? 'fill-indigo-500 stroke-white'
-    : isConstrainedSeg
-      ? 'fill-pink-500 stroke-slate-900'
-      : isConstrainedInter
-        ? 'fill-emerald-500 stroke-slate-900'
-        : 'fill-slate-900 stroke-indigo-400'
+  const fill = isSelected ? '#f59e0b' : 'var(--point-fill)'
+  const r = isSelected ? 7 : 5.5
 
   const onPointerDown = (e: React.PointerEvent) => {
     e.stopPropagation()
+    if (activeTool === 'delete') {
+      deleteObject(point.id)
+      return
+    }
     if (activeTool === 'move') {
       if (isConstrainedInter) {
         showToast('Điểm giao điểm được khóa cố định theo vị trí 2 đường thẳng!')
+        return
+      }
+      if (isConstrainedMid) {
+        showToast('Điểm trung điểm được khóa cố định giữa 2 điểm!')
         return
       }
       onStartDrag(point.id, e)
     } else if (activeTool === 'segment') {
       if (selectedPointId === null) selectPoint(point.id)
       else if (selectedPointId !== point.id) addSegment(selectedPointId, point.id)
+      else clearSelection()
+    } else if (activeTool === 'midpoint') {
+      if (selectedPointId === null) selectPoint(point.id)
+      else if (selectedPointId !== point.id) addMidpoint(selectedPointId, point.id)
       else clearSelection()
     } else if (activeTool === 'parallel') {
       if (selectedPointId === null) selectPoint(point.id)
@@ -49,22 +58,20 @@ export default function Point({ point, x, y, onStartDrag }: Props) {
 
   const onDblClick = (e: React.MouseEvent) => {
     e.stopPropagation()
-    toggleVisibility(point.id)
-    showToast(`Đã ẩn Điểm ${point.name}. Có thể bật lại ở danh sách "Thành phần".`)
+    setRenameTarget(point.id)
   }
 
   return (
     <g className="interactive-handle" onPointerDown={onPointerDown} onDoubleClick={onDblClick}>
       <circle cx={x} cy={y} r={24} fill="transparent" />
-      {isSelected && (
-        <circle cx={x} cy={y} r={8} fill="none" stroke="#6366f1" strokeWidth={4} className="pulse-active" />
-      )}
-      <circle cx={x} cy={y} r={7.5} className={fillClass} strokeWidth={2.5} />
+      <circle cx={x} cy={y} r={r} fill={fill} stroke="#ffffff" strokeWidth={2} />
       <text
-        x={x}
-        y={y - 15}
-        textAnchor="middle"
-        className="fill-slate-700 dark:fill-slate-200 font-bold text-sm pointer-events-none select-none"
+        x={x + 9}
+        y={y - 8}
+        textAnchor="start"
+        fontSize={14}
+        fontWeight={700}
+        className="fill-slate-900 dark:fill-slate-100 pointer-events-none select-none"
       >
         {point.name}
       </text>

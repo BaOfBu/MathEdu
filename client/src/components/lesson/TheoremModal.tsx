@@ -13,14 +13,32 @@ function Fraction({ top, bottom }: { top: string; bottom: string }) {
 }
 
 function RatioPair({ l, r }: { l: [string, string]; r: [string, string] }) {
-  const [lt, lb] = l
-  const [rt, rb] = r
   return (
     <div className="flex items-center justify-center gap-1.5">
-      <Fraction top={lt} bottom={lb} />
+      <Fraction top={l[0]} bottom={l[1]} />
       <span className="text-slate-500 font-bold">=</span>
-      <Fraction top={rt} bottom={rb} />
+      <Fraction top={r[0]} bottom={r[1]} />
     </div>
+  )
+}
+
+function TheoremFigure() {
+  return (
+    <svg viewBox="0 0 240 170" className="w-full max-h-40 mx-auto" role="img" aria-label="Tam giác ABC có DE song song BC">
+      <polygon points="120,20 30,150 210,150" fill="rgba(236,72,153,0.08)" stroke="#db2777" strokeWidth="2.5" />
+      <line x1="78" y1="82" x2="162" y2="82" stroke="#0284c7" strokeWidth="2.5" strokeDasharray="6,4" />
+      <line x1="70" y1="82" x2="170" y2="82" stroke="#0284c7" strokeWidth="1.5" strokeDasharray="4,4" opacity="0.5" />
+      <circle cx="120" cy="20" r="4" fill="#be185d" />
+      <circle cx="30" cy="150" r="4" fill="#be185d" />
+      <circle cx="210" cy="150" r="4" fill="#be185d" />
+      <circle cx="78" cy="82" r="4" fill="#0284c7" />
+      <circle cx="162" cy="82" r="4" fill="#0284c7" />
+      <text x="120" y="14" textAnchor="middle" fontSize="13" fontWeight="700" fill="currentColor">A</text>
+      <text x="20" y="162" textAnchor="middle" fontSize="13" fontWeight="700" fill="currentColor">B</text>
+      <text x="220" y="162" textAnchor="middle" fontSize="13" fontWeight="700" fill="currentColor">C</text>
+      <text x="66" y="80" textAnchor="middle" fontSize="12" fontWeight="700" fill="#0284c7">D</text>
+      <text x="174" y="80" textAnchor="middle" fontSize="12" fontWeight="700" fill="#0284c7">E</text>
+    </svg>
   )
 }
 
@@ -31,42 +49,40 @@ interface Props {
 
 export default function TheoremModal({ theorem, onOk }: Props) {
   const closeModal = useLesson((s) => s.closeModal)
+  const markTheoremSeen = useLesson((s) => s.markTheoremSeen)
 
   function ok() {
-    closeModal('theoremFinal')
+    markTheoremSeen()
+    closeModal('theorem')
     if (onOk) onOk()
   }
 
   return (
-    <PanelShell title="🌟 ĐỊNH LÍ THALÈS" accent="text-emerald-300" onClose={() => closeModal('theoremFinal')} maxWidth="max-w-lg" zIndex="z-[70]">
+    <PanelShell title={theorem.title} accent="text-pink-300" onClose={ok} maxWidth="max-w-lg" zIndex="z-[70]">
+      <div className="flex justify-center mb-3">
+        <span className="px-3 py-1 rounded-full bg-gradient-to-r from-pink-500 to-purple-500 text-white text-[10px] font-black tracking-wider">{theorem.badge}</span>
+      </div>
       <div className="space-y-4 text-slate-700 dark:text-slate-200 leading-relaxed text-xs">
-        <p className="font-medium bg-indigo-50 dark:bg-indigo-950/40 p-4 rounded-xl border border-indigo-200 dark:border-indigo-500/20 text-slate-700 dark:text-slate-300 italic text-center">
+        <p className="font-medium bg-pink-50 dark:bg-pink-950/40 p-4 rounded-xl border border-pink-200 dark:border-pink-500/20 text-slate-700 dark:text-slate-300 italic text-center">
           "{theorem.statement}"
         </p>
-        <div className="pt-2">
-          <p className="font-bold text-emerald-500 dark:text-emerald-300 mb-3 text-center">
-            Cho tam giác ABC có DE//BC (D ∈ AB, E ∈ AC). Khi đó ta có các tỉ lệ thức:
-          </p>
-          <div className="grid grid-cols-5 items-center bg-slate-100 dark:bg-slate-950/80 p-5 rounded-xl border border-slate-200 dark:border-slate-800">
-            <div className="col-span-1">
-              <RatioPair l={['AD', 'AB']} r={['AE', 'AC']} />
-            </div>
-            <span className="text-slate-500 font-bold text-lg text-center col-span-1">|</span>
-            <div className="col-span-1">
-              <RatioPair l={['AD', 'DB']} r={['AE', 'EC']} />
-            </div>
-            <span className="text-slate-500 font-bold text-lg text-center col-span-1">|</span>
-            <div className="col-span-1">
-              <RatioPair l={['DB', 'AB']} r={['EC', 'AC']} />
-            </div>
+        <TheoremFigure />
+        <div className="bg-slate-50 dark:bg-slate-950/60 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800">
+          <p className="font-bold text-pink-500 dark:text-pink-400 mb-1">GT</p>
+          <p className="mb-3">{theorem.gt}</p>
+          <p className="font-bold text-emerald-500 dark:text-emerald-300 mb-2">KL</p>
+          <div className="grid grid-cols-3 gap-2 bg-slate-100 dark:bg-slate-950/80 p-3 rounded-xl border border-slate-200 dark:border-slate-800">
+            {theorem.ratios.map((rp, i) => (
+              <RatioPair key={i} l={rp.left} r={rp.right} />
+            ))}
           </div>
         </div>
       </div>
       <button
         onClick={ok}
-        className="w-full mt-5 py-2.5 rounded-xl font-bold text-xs bg-emerald-600 hover:bg-emerald-500 text-white border border-emerald-500 shadow-lg shadow-emerald-600/20 transition-all active:scale-95"
+        className="w-full mt-5 py-2.5 rounded-xl font-bold text-xs bg-pink-600 hover:bg-pink-500 text-white border border-pink-500 shadow-lg shadow-pink-600/20 transition-all active:scale-95"
       >
-        Tuyệt vời! Tôi đã hiểu Định lí Thalès
+        {theorem.okLabel}
       </button>
     </PanelShell>
   )

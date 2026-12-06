@@ -1,31 +1,66 @@
-import { useNavigate } from 'react-router-dom'
 import ToolsPanel from '../geometry/ToolsPanel'
 import ElementsList from '../geometry/ElementsList'
 import StatusGuide from '../geometry/StatusGuide'
 import { useGeometry } from '../../store/geometry'
 import { useLesson } from '../../store/lesson'
+import { getAllNamedSegments, segmentLengthUnits } from '../../lib/geometry'
 import type { LessonContent } from '../../types'
 
 export default function LessonSidebar({ lesson }: { lesson: LessonContent }) {
-  const navigate = useNavigate()
+  const points = useGeometry((s) => s.points)
+  const segments = useGeometry((s) => s.segments)
+  const parallels = useGeometry((s) => s.parallels)
   const undo = useGeometry((s) => s.undo)
   const clear = useGeometry((s) => s.clear)
   const markSaved = useGeometry((s) => s.markSaved)
   const showToast = useGeometry((s) => s.showToast)
-  const unlockQ1 = useLesson((s) => s.unlockQ1)
+
+  const activeTab = useLesson((s) => s.activeTab)
+  const markTask1Saved = useLesson((s) => s.markTask1Saved)
+  const markTask2Saved = useLesson((s) => s.markTask2Saved)
+  const addError = useLesson((s) => s.addError)
+  const setOpenPanel = useLesson((s) => s.setOpenPanel)
+
+  const activeTask = lesson.tabs.find((t) => t.id === activeTab)?.task
+
+  function handleSave() {
+    const check = activeTask?.saveCheck
+    if (!check) {
+      showToast('Phần này không cần lưu hình.')
+      return
+    }
+    if (check === 'ab_cd') {
+      const named = getAllNamedSegments(points, segments).map((ns) => ({ name: ns.name, length: segmentLengthUnits(ns.p1, ns.p2) }))
+      const ab = named.find((n) => n.name === 'AB' || n.name === 'BA')
+      const cd = named.find((n) => n.name === 'CD' || n.name === 'DC')
+      const ok = ab && cd && Math.abs(ab.length - 6) <= 0.25 && Math.abs(cd.length - 4) <= 0.25
+      if (ok) {
+        markSaved()
+        markTask1Saved()
+        showToast('Đã lưu! Hãy bấm "Câu hỏi 1" để tiếp tục.')
+        setOpenPanel('q1')
+      } else {
+        addError('task1', { input: 'hình vẽ', reason: activeTask?.failMessage ?? '' })
+        showToast(activeTask?.failMessage ?? 'Kiểm tra lại hình vẽ nhé!')
+      }
+    } else if (check === 'triangle') {
+      const names = new Set(points.map((p) => p.name))
+      const ok = names.has('A') && names.has('B') && names.has('C') && parallels.length >= 1
+      if (ok) {
+        markSaved()
+        markTask2Saved()
+        showToast('Đã lưu! Hãy bấm "Câu hỏi 3" để tiếp tục.')
+        setOpenPanel('q3')
+      } else {
+        addError('task1', { input: 'hình vẽ', reason: activeTask?.failMessage ?? '' })
+        showToast(activeTask?.failMessage ?? 'Kiểm tra lại hình vẽ nhé!')
+      }
+    }
+  }
 
   return (
-    <section className="w-full lg:w-80 shrink-0 bg-white/80 dark:bg-slate-900/60 border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-slate-800/80 flex flex-col overflow-y-auto lg:overflow-hidden">
+    <section className="w-full lg:w-72 shrink-0 bg-white/80 dark:bg-slate-900/60 border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-slate-800/80 flex flex-col overflow-y-auto lg:overflow-hidden">
       <div className="p-4 flex flex-col gap-4 flex-1 overflow-y-auto">
-        <button
-          onClick={() => navigate('/')}
-          className="self-start flex items-center gap-2 px-3 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 text-xs font-bold rounded-xl transition-all active:scale-95 border border-slate-200 dark:border-slate-700/60"
-        >
-          <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 19l-7-7 7-7" />
-          </svg>
-          Trở lại
-        </button>
         <div>
           <h2 className="text-sm font-black text-slate-900 dark:text-slate-100 uppercase tracking-wider mb-1.5">{lesson.title}</h2>
           <StatusGuide />
@@ -53,11 +88,7 @@ export default function LessonSidebar({ lesson }: { lesson: LessonContent }) {
           Xóa sạch
         </button>
         <button
-          onClick={() => {
-            markSaved()
-            unlockQ1()
-            showToast("Đã lưu hình vẽ thành công! Hãy bấm chọn 'Câu hỏi 1' để làm bài tập.")
-          }}
+          onClick={handleSave}
           className="w-full py-2 rounded-lg font-bold text-xs bg-emerald-50 dark:bg-emerald-600/20 hover:bg-emerald-100 dark:hover:bg-emerald-600/30 text-emerald-600 dark:text-emerald-400 transition-all border border-emerald-200 dark:border-emerald-500/30"
         >
           Lưu hình

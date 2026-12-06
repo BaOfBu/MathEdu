@@ -1,147 +1,112 @@
 import { create } from 'zustand'
-import type { Q1Result, Q2Result, Q4Result } from '../lib/grading'
 
-interface Q1Error {
+export interface ErrorEntry {
   input: string
   reason: string
 }
-interface Q2Error {
-  attempt: number
-  detail: string
-}
-interface Q3Error {
-  input: string
-  reason: string
-}
-interface Q4Error {
-  inputs: string[]
-  reason: string
-}
 
-type ModalName = 'discovery' | 'theoremFinal' | 'bridge'
+export type ErrorKey =
+  | 'task1'
+  | 'q1'
+  | 'p1'
+  | 'q2'
+  | 'p2'
+  | 'q3_step1'
+  | 'q3_step2'
+  | 'p3'
+  | 'task3'
+  | 'bridge'
+
+type ModalName = 'discovery' | 'theorem' | 'converse' | 'bridge'
 
 interface LessonStore {
-  unlocked: { q1: boolean; q2: boolean; q3: boolean; q4: boolean }
-  q1: { attempts: number; wrongCount: number; errors: Q1Error[]; correct: boolean }
-  q2: {
-    rowStatus: boolean[]
-    matchedPatterns: (number | null)[]
-    attempts: number
-    wrongCount: number
-    errors: Q2Error[]
-    correct: boolean
-  }
-  q3: { wrongCount: number; errors: Q3Error[]; done: boolean }
-  q4: { wrongCount: number; errors: Q4Error[]; correct: boolean }
-  modals: { discovery: boolean; theoremFinal: boolean; bridge: boolean }
-  celebrating: boolean
-  openPanel: string | null
+  activeTab: 1 | 2 | 3
+  unlockedTab2: boolean
+  unlockedTab3: boolean
+  task1Saved: boolean
+  task2Saved: boolean
+  task3Done: boolean
+  doneQuestions: Record<string, boolean>
+  donePractices: Record<string, boolean>
+  theoremSeen: boolean
+  bridgeDone: boolean
 
-  setOpenPanel: (p: string | null) => void
-  unlockQ1: () => void
-  unlockQ2: () => void
-  unlockQ3: () => void
-  unlockQ4: () => void
-  q1Submit: (result: Q1Result & { input?: string }) => void
-  q2Submit: (result: Q2Result & { detail: string }) => void
-  q4Submit: (result: Q4Result & { inputs: string[]; reason: string }) => void
-  calcError: (err: Q3Error) => void
-  calcDone: () => void
+  errors: Record<ErrorKey, ErrorEntry[]>
+  modals: Record<ModalName, boolean>
+  openPanel: string | null
+  celebrating: boolean
+
+  setActiveTab: (tab: 1 | 2 | 3) => void
+  unlockTab2: () => void
+  unlockTab3: () => void
+  markTask1Saved: () => void
+  markTask2Saved: () => void
+  markTask3Done: () => void
+  markQuestionDone: (id: string) => void
+  markPracticeDone: (id: string) => void
+  markTheoremSeen: () => void
+  markBridgeDone: () => void
+  addError: (key: ErrorKey, entry: ErrorEntry) => void
   openModal: (name: ModalName) => void
   closeModal: (name: ModalName) => void
+  setOpenPanel: (p: string | null) => void
   celebrate: () => void
   stopCelebrating: () => void
   reset: () => void
 }
 
+const emptyErrors = (): Record<ErrorKey, ErrorEntry[]> => ({
+  task1: [],
+  q1: [],
+  p1: [],
+  q2: [],
+  p2: [],
+  q3_step1: [],
+  q3_step2: [],
+  p3: [],
+  task3: [],
+  bridge: [],
+})
+
 const initialState = {
-  unlocked: { q1: false, q2: false, q3: false, q4: false },
-  q1: { attempts: 0, wrongCount: 0, errors: [] as Q1Error[], correct: false },
-  q2: {
-    rowStatus: [false, false, false],
-    matchedPatterns: [null, null, null] as (number | null)[],
-    attempts: 0,
-    wrongCount: 0,
-    errors: [] as Q2Error[],
-    correct: false,
-  },
-  q3: { wrongCount: 0, errors: [] as Q3Error[], done: false },
-  q4: { wrongCount: 0, errors: [] as Q4Error[], correct: false },
-  modals: { discovery: false, theoremFinal: false, bridge: false },
-  celebrating: false,
+  activeTab: 1 as 1 | 2 | 3,
+  unlockedTab2: false,
+  unlockedTab3: false,
+  task1Saved: false,
+  task2Saved: false,
+  task3Done: false,
+  doneQuestions: {} as Record<string, boolean>,
+  donePractices: {} as Record<string, boolean>,
+  theoremSeen: false,
+  bridgeDone: false,
+  errors: emptyErrors(),
+  modals: { discovery: false, theorem: false, converse: false, bridge: false },
   openPanel: null as string | null,
+  celebrating: false,
 }
 
 export const useLesson = create<LessonStore>((set) => ({
   ...initialState,
 
-  setOpenPanel: (p) => set({ openPanel: p }),
+  setActiveTab: (tab) => set({ activeTab: tab }),
+  unlockTab2: () => set({ unlockedTab2: true }),
+  unlockTab3: () => set({ unlockedTab3: true }),
+  markTask1Saved: () => set({ task1Saved: true }),
+  markTask2Saved: () => set({ task2Saved: true }),
+  markTask3Done: () => set({ task3Done: true }),
+  markQuestionDone: (id) => set((s) => ({ doneQuestions: { ...s.doneQuestions, [id]: true } })),
+  markPracticeDone: (id) => set((s) => ({ donePractices: { ...s.donePractices, [id]: true } })),
+  markTheoremSeen: () => set({ theoremSeen: true }),
+  markBridgeDone: () => set({ bridgeDone: true }),
 
-  unlockQ1: () => set((s) => ({ unlocked: { ...s.unlocked, q1: true } })),
-  unlockQ2: () => set((s) => ({ unlocked: { ...s.unlocked, q2: true } })),
-  unlockQ3: () => set((s) => ({ unlocked: { ...s.unlocked, q3: true } })),
-  unlockQ4: () => set((s) => ({ unlocked: { ...s.unlocked, q4: true } })),
-
-  q1Submit: (result) =>
-    set((s) => {
-      const attempts = s.q1.attempts + 1
-      if (result.correct) {
-        return { q1: { ...s.q1, attempts, correct: true } }
-      }
-      return {
-        q1: {
-          ...s.q1,
-          attempts,
-          wrongCount: s.q1.wrongCount + 1,
-          errors: [...s.q1.errors, { input: result.input ?? '', reason: result.reason ?? '' }],
-        },
-      }
-    }),
-
-  q2Submit: (result) =>
-    set((s) => {
-      const attempts = s.q2.attempts + 1
-      const hasWrong = result.wrongRows.length > 0
-      const wrongCount = s.q2.wrongCount + (hasWrong ? 1 : 0)
-      const errors = hasWrong ? [...s.q2.errors, { attempt: wrongCount, detail: result.detail }] : s.q2.errors
-      return {
-        q2: {
-          ...s.q2,
-          attempts,
-          rowStatus: result.rowStatus,
-          matchedPatterns: result.matchedPatterns,
-          wrongCount,
-          errors,
-          correct: result.allCorrect,
-        },
-      }
-    }),
-
-  q4Submit: (result) =>
-    set((s) => {
-      if (result.allCorrect) {
-        return { q4: { ...s.q4, correct: true } }
-      }
-      return {
-        q4: {
-          ...s.q4,
-          wrongCount: s.q4.wrongCount + 1,
-          errors: [...s.q4.errors, { inputs: result.inputs, reason: result.reason }],
-        },
-      }
-    }),
-
-  calcError: (err) =>
-    set((s) => ({
-      q3: { ...s.q3, wrongCount: s.q3.wrongCount + 1, errors: [...s.q3.errors, err] },
-    })),
-  calcDone: () => set((s) => ({ q3: { ...s.q3, done: true } })),
+  addError: (key, entry) =>
+    set((s) => ({ errors: { ...s.errors, [key]: [...s.errors[key], entry] } })),
 
   openModal: (name) => set((s) => ({ modals: { ...s.modals, [name]: true } })),
   closeModal: (name) => set((s) => ({ modals: { ...s.modals, [name]: false } })),
-
+  setOpenPanel: (p) => set({ openPanel: p }),
   celebrate: () => set({ celebrating: true }),
   stopCelebrating: () => set({ celebrating: false }),
 
-  reset: () => set({ ...initialState }),
+  reset: () => set({ ...initialState, errors: emptyErrors() }),
 }))
