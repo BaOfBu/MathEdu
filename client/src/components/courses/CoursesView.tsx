@@ -74,16 +74,16 @@ function getLessons(classNum: number, chapterId: string) {
         active: true,
       },
       {
-        id: 'midsegment',
+        id: 'median',
         title: 'Bài 2: Đường trung bình của tam giác',
         desc: 'Khám phá đường trung bình của tam giác: song song với một cạnh và bằng nửa cạnh đó.',
-        active: false,
+        active: true,
       },
       {
         id: 'angle-bisector',
         title: 'Bài 3: Tính chất đường phân giác của tam giác',
         desc: 'Khám phá tính chất đường phân giác và tỉ lệ các đoạn thẳng trên hai cạnh của tam giác.',
-        active: false,
+        active: true,
       },
     ]
   }

@@ -52,10 +52,19 @@ export interface Parallel {
   visible?: boolean
 }
 
+export interface AngleBisector {
+  id: string
+  vertexId: string
+  arm1Id: string
+  arm2Id: string
+  visible?: boolean
+}
+
 export interface GeometryState {
   points: Point[]
   segments: Segment[]
   parallels: Parallel[]
+  angleBisectors: AngleBisector[]
 }
 
 export interface LineEndpoints {
@@ -63,7 +72,7 @@ export interface LineEndpoints {
   p2: XY
 }
 
-export type Tool = 'move' | 'point' | 'segment' | 'parallel' | 'intersection' | 'midpoint' | 'delete'
+export type Tool = 'move' | 'point' | 'segment' | 'parallel' | 'intersection' | 'midpoint' | 'angleBisector' | 'delete'
 
 // ---------- Lesson content (3-tab progression model) ----------
 
@@ -108,6 +117,8 @@ export interface TabTask {
     text: string
     answerLabel: string
     placeholder: string
+    options?: string[]
+    correctIndex?: number
   }
 }
 
@@ -120,10 +131,16 @@ export interface TabQuestion {
   kind: QuestionKind
   answerLabel?: string
   placeholder?: string
+  options?: string[]
+  correctIndex?: number
   items?: string[]
+  choiceOptions?: string[]
+  choiceCorrect?: number
   step2?: {
     text: string
     answerLabel: string
+    choiceOptions?: string[]
+    choiceCorrect?: number
   }
 }
 
@@ -140,6 +157,8 @@ export interface PracticeCompareItem {
   expected: 'equal' | 'notEqual'
   proportion?: [string, string, string, string]
   hint: string
+  formatHint?: string
+  choiceOptions?: string[]
 }
 
 export type ProofPart = { t: string } | { s: string }

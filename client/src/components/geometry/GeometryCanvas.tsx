@@ -6,6 +6,7 @@ import type { XY } from '../../types'
 import Point from './Point'
 import Segment from './Segment'
 import Parallel from './Parallel'
+import AngleBisector from './AngleBisector'
 import Toast from './Toast'
 import RenamePointModal from './RenamePointModal'
 
@@ -16,6 +17,7 @@ export default function GeometryCanvas() {
   const points = useGeometry((s) => s.points)
   const segments = useGeometry((s) => s.segments)
   const parallels = useGeometry((s) => s.parallels)
+  const angleBisectors = useGeometry((s) => s.angleBisectors)
   const activeTool = useGeometry((s) => s.activeTool)
   const selectedPointId = useGeometry((s) => s.selectedPointId)
   const selectedLineId = useGeometry((s) => s.selectedLineId)
@@ -27,7 +29,7 @@ export default function GeometryCanvas() {
   const addParallel = useGeometry((s) => s.addParallel)
   const addIntersection = useGeometry((s) => s.addIntersection)
 
-  const resolved = resolveConstraints(points, segments, parallels)
+  const resolved = resolveConstraints(points, segments, parallels, angleBisectors)
   const byId = (id: string) => resolved.find((p) => p.id === id)
 
   const getCoords = (e: React.PointerEvent): XY => {
@@ -103,6 +105,19 @@ export default function GeometryCanvas() {
               const p2 = byId(seg.p2Id)
               if (!p1 || !p2 || p1.visible === false || p2.visible === false) return null
               return <Parallel key={par.id} par={par} p0={p0} p1={p1} p2={p2} onLineClick={onLineClick} />
+            })}
+        </g>
+
+        <g>
+          {angleBisectors
+            .filter((ab) => ab.visible !== false)
+            .map((bis) => {
+              const vertex = byId(bis.vertexId)
+              const arm1 = byId(bis.arm1Id)
+              const arm2 = byId(bis.arm2Id)
+              if (!vertex || !arm1 || !arm2) return null
+              if (vertex.visible === false || arm1.visible === false || arm2.visible === false) return null
+              return <AngleBisector key={bis.id} bis={bis} vertex={vertex} arm1={arm1} arm2={arm2} />
             })}
         </g>
 

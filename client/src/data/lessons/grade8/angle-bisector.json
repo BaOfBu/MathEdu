@@ -1,0 +1,83 @@
+{
+  "id": "angle-bisector",
+  "grade": 8,
+  "title": "Tính chất đường phân giác trong tam giác",
+  "subtitle": "Chuyên đề Hình học",
+  "status": "active",
+  "intro": {
+    "badge": "Cùng khám phá",
+    "text": "Đường phân giác của một góc trong tam giác chia cạnh đối diện thành hai đoạn thẳng tỉ lệ với hai cạnh kề. Chúng ta hãy cùng khám phá tính chất này ở bài học ngày hôm nay nhé!",
+    "image": "https://res.cloudinary.com/dirbcviix/image/upload/v1781348887/ChatGPT_Image_15_19_31_13_thg_6_2026_jdbon0.png",
+    "startLabel": "Bắt đầu khám phá"
+  },
+  "menu": [
+    { "id": "learn", "label": "Bắt đầu học", "icon": "play", "enabled": true },
+    { "id": "reinforce", "label": "Củng cố", "icon": "puzzle", "enabled": false },
+    { "id": "practice", "label": "Luyện tập", "icon": "dumbbell", "enabled": false },
+    { "id": "quiz", "label": "Kiểm tra", "icon": "clipboard", "enabled": false }
+  ],
+  "tabs": [
+    {
+      "id": 1,
+      "label": "Đường phân giác",
+      "lockHint": "",
+      "task": {
+        "title": "Nhiệm vụ thực hành",
+        "text": "Hãy vẽ tam giác ABC. Kẻ đường phân giác của góc A cắt BC tại D. Sau khi vẽ xong, hãy bấm vào nút \"Lưu hình\".",
+        "guide": [
+          "Vẽ tam giác: Dùng công cụ \"Đoạn thẳng\" để nối 3 điểm A, B, C.",
+          "Kẻ phân giác: Dùng công cụ phù hợp để kẻ đường phân giác của góc A.",
+          "Tạo giao điểm: Dùng công cụ \"Giao điểm\" để tạo điểm D là giao của đường phân giác với BC."
+        ],
+        "saveCheck": null,
+        "failTitle": "",
+        "failMessage": ""
+      },
+      "questions": [],
+      "practices": []
+    }
+  ],
+  "theorem": {
+    "badge": "KIẾN THỨC TRỌNG TÂM",
+    "title": "Tính chất đường phân giác trong tam giác",
+    "statement": "Trong một tam giác, đường phân giác của một góc chia cạnh đối diện thành hai đoạn thẳng tỉ lệ với hai cạnh kề hai đoạn ấy.",
+    "gt": "Cho △ABC, AD là đường phân giác của góc A (D ∈ BC).",
+    "ratios": [
+      { "left": ["BD"], "right": ["DC"] }
+    ],
+    "figureCaption": "△ABC có AD là đường phân giác",
+    "okLabel": "Đã ghi nhớ"
+  },
+  "converse": {
+    "badge": "CHÚC MỪNG HOÀN THÀNH BÀI HỌC",
+    "title": "Định lí đường phân giác",
+    "statement": "Trong một tam giác, nếu một đường thẳng xuất phát từ một đỉnh và chia cạnh đối diện thành hai đoạn thẳng tỉ lệ với hai cạnh kề thì đường thẳng đó là đường phân giác của góc tại đỉnh đó.",
+    "gt": "Cho △ABC, D ∈ BC và BD/DC = AB/AC.",
+    "ratios": [
+      { "left": ["BD"], "right": ["DC"] }
+    ],
+    "conclusion": "AD là đường phân giác của góc A",
+    "congrats": "Chúc mừng em đã hoàn thành bài học Tính chất đường phân giác trong tam giác!",
+    "okLabel": "Hoàn thành bài học"
+  },
+  "realWorld": {
+    "badge": "ÁP DỤNG THỰC TẾ",
+    "title": "Ứng dụng của đường phân giác",
+    "text": "Tính chất đường phân giác được ứng dụng trong nhiều bài toán hình học và thực tế.",
+    "question": "Đường phân giác của góc A trong tam giác ABC chia cạnh BC như thế nào?",
+    "image": "https://res.cloudinary.com/dirbcviix/image/upload/v1781348887/ChatGPT_Image_15_19_31_13_thg_6_2026_jdbon0.png",
+    "imageFallback": "https://placehold.co/600x240/fce7f3/db2777?text=Duong+Phan+Giac",
+    "options": [
+      { "id": "a", "label": "Thành hai đoạn tỉ lệ với hai cạnh kề" },
+      { "id": "b", "label": "Thành hai đoạn bằng nhau" }
+    ],
+    "correctId": "a",
+    "wrongFeedback": "Chưa chính xác! Em hãy nhớ lại tính chất đường phân giác nhé!",
+    "solution": {
+      "lead": "Theo tính chất đường phân giác:",
+      "ratio": ["BD", "DC", "AB", "AC"],
+      "formula": "BD/DC = AB/AC",
+      "congrats": "Chúc mừng em!"
+    }
+  }
+}

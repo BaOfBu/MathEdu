@@ -35,7 +35,9 @@
           "text": "Từ các đoạn thẳng đã vẽ, hãy dùng chức năng \"Tính toán\" ở thanh công cụ, sử dụng phép toán chia cho cặp đoạn thẳng AB và CD. Nếu đổi đơn vị sang cm thì kết quả có thay đổi không? Sử dụng chức năng \"Đổi đơn vị\" để kiểm tra nhé.",
           "kind": "single",
           "answerLabel": "Kết quả (khi đổi đơn vị từ ô sang cm):",
-          "placeholder": "Thay đổi / Không thay đổi"
+          "placeholder": "Thay đổi / Không thay đổi",
+          "options": ["Thay đổi", "Không thay đổi"],
+          "correctIndex": 1
         },
         {
           "id": "q2",
@@ -43,7 +45,9 @@
           "text": "Em hãy vẽ thêm các đoạn thẳng EF, GH lần lượt dài 12 đơn vị và 8 đơn vị. Khi đó, dùng chức năng tính toán cho 2 cặp đoạn thẳng, hãy so sánh 2 tỉ số AB/CD và EF/GH.",
           "kind": "single",
           "answerLabel": "Câu trả lời của em:",
-          "placeholder": "Nhập nhận xét của em..."
+          "placeholder": "Bằng nhau / Khác nhau",
+          "options": ["Bằng nhau", "Không bằng nhau"],
+          "correctIndex": 0
         }
       ],
       "practices": [
@@ -62,12 +66,12 @@
         {
           "id": "p2",
           "title": "Luyện tập 2",
-          "text": "Hãy so sánh các tỉ số sau và viết các tỉ lệ thức (nếu có):",
+          "text": "Hãy so sánh các tỉ số sau:",
           "kind": "compare",
           "compareItems": [
-            { "label": "a) MN/PQ và IJ/KL với MN = 1.5 cm, PQ = 4.5 cm, IJ = 2 cm, KL = 6 cm;", "expected": "equal", "proportion": ["MN", "PQ", "IJ", "KL"], "hint": "Tính lại hai tỉ số MN/PQ và IJ/KL rồi so sánh và viết tỉ lệ thức nhé!" },
-            { "label": "b) AB/CD và EF/GH với AB = 4 cm, CD = 3 cm, EF = 6 cm, GH = 5 cm;", "expected": "notEqual", "hint": "Em hãy so sánh kỹ lại hai phân số 4/3 và 6/5 nhé!" },
-            { "label": "c) HQ/CK và BS/UL với HQ = 5 dm, CK = 2 m, BS = 10 dm, UL = 40 dm.", "expected": "equal", "proportion": ["HQ", "CK", "BS", "UL"], "hint": "Em hãy nhìn kỹ đơn vị của đoạn thẳng CK = 2 m và HQ = 5 dm... Gợi ý: 1 m = 10 dm." }
+            { "label": "a) MN/PQ và IJ/KL với MN = 1.5 cm, PQ = 4.5 cm, IJ = 2 cm, KL = 6 cm;", "expected": "equal", "proportion": ["MN", "PQ", "IJ", "KL"], "hint": "Tính lại hai tỉ số MN/PQ và IJ/KL rồi so sánh nhé!", "choiceOptions": ["Bằng nhau", "Không bằng nhau"] },
+            { "label": "b) AB/CD và EF/GH với AB = 4 cm, CD = 3 cm, EF = 6 cm, GH = 5 cm;", "expected": "notEqual", "hint": "Em hãy so sánh kỹ lại hai phân số 4/3 và 6/5 nhé!", "choiceOptions": ["Bằng nhau", "Không bằng nhau"] },
+            { "label": "c) HQ/CK và BS/UL với HQ = 5 dm, CK = 2 m, BS = 10 dm, UL = 40 dm.", "expected": "equal", "proportion": ["HQ", "CK", "BS", "UL"], "hint": "Em hãy nhìn kỹ đơn vị của đoạn thẳng CK = 2 m và HQ = 5 dm... Gợi ý: 1 m = 10 dm.", "choiceOptions": ["Bằng nhau", "Không bằng nhau"] }
           ],
           "successTitle": "Chúc mừng em!",
           "successText": "Xuất sắc! Em đã hoàn thành trọn vẹn phần 1 (Đoạn thẳng tỉ lệ) và nhớ đổi đơn vị chính xác. Phần 2 - Định lí Thalès đã được mở khóa! Em vẫn có thể quay lại phần 1 bất kỳ lúc nào."
@@ -98,9 +102,13 @@
           "text": "Sử dụng chức năng tính toán, hãy so sánh các tỉ số sau:",
           "kind": "compare3",
           "items": ["a) AD/DB và AE/EC", "b) AD/AB và AE/AC", "c) DB/AB và EC/AC"],
+          "choiceOptions": ["Bằng nhau", "Không bằng nhau"],
+          "choiceCorrect": 0,
           "step2": {
             "text": "Chính xác! Nhưng nếu điểm D thay đổi vị trí thì hai kết quả đó có còn giống nhau nữa hay không? Bạn hãy sử dụng chức năng di chuyển, kéo thả điểm D trên đoạn AB để kiểm tra nhé.",
-            "answerLabel": "Kết quả:"
+            "answerLabel": "Kết quả:",
+            "choiceOptions": ["Vẫn bằng nhau", "Có thay đổi"],
+            "choiceCorrect": 0
           }
         }
       ],
@@ -179,7 +187,9 @@
         "question": {
           "text": "Em có nhận xét gì về vị trí của DE và BC?",
           "answerLabel": "Nhận xét của em:",
-          "placeholder": "Nhập nhận xét của em..."
+          "placeholder": "DE song song BC / DE cắt BC",
+          "options": ["DE song song BC", "DE cắt BC"],
+          "correctIndex": 0
         }
       },
       "questions": [],

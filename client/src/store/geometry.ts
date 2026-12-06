@@ -1,11 +1,12 @@
 import { create } from 'zustand'
-import type { Point, Segment, Parallel, Tool } from '../types'
+import type { Point, Segment, Parallel, AngleBisector, Tool } from '../types'
 import { projectPointOntoSegment, getLineIntersection, getNextPointName, snapToGrid } from '../lib/geometry'
 
 interface Snapshot {
   points: Point[]
   segments: Segment[]
   parallels: Parallel[]
+  angleBisectors: AngleBisector[]
   nextPointIndex: number
 }
 
@@ -20,6 +21,8 @@ interface GeometryStore extends Snapshot {
   selectedLineId: string | null
   hoveredSegmentId: string | null
   hoveredParallelId: string | null
+  hoveredBisectorId: string | null
+  bisectorArm1Id: string | null
   history: Snapshot[]
   saved: boolean
   toast: Toast | null
@@ -35,12 +38,15 @@ interface GeometryStore extends Snapshot {
   clearSelection: () => void
   setHoveredSegment: (id: string | null) => void
   setHoveredParallel: (id: string | null) => void
+  setHoveredBisector: (id: string | null) => void
+  setBisectorArm1: (id: string | null) => void
   addFreePoint: (x: number, y: number) => void
   addPointOnSegment: (segId: string, x: number, y: number) => void
   addSegment: (p1Id: string, p2Id: string) => void
   addParallel: (pointId: string, segmentId: string) => void
   addIntersection: (line1Id: string, line2Id: string) => void
   addMidpoint: (p1Id: string, p2Id: string) => void
+  addAngleBisector: (vertexId: string, arm1Id: string, arm2Id: string) => void
   beginDrag: () => void
   movePoint: (id: string, x: number, y: number) => void
   toggleVisibility: (id: string) => void
@@ -62,6 +68,7 @@ const snapshot = (s: GeometryStore): Snapshot => ({
   points: JSON.parse(JSON.stringify(s.points)),
   segments: JSON.parse(JSON.stringify(s.segments)),
   parallels: JSON.parse(JSON.stringify(s.parallels)),
+  angleBisectors: JSON.parse(JSON.stringify(s.angleBisectors)),
   nextPointIndex: s.nextPointIndex,
 })
 
@@ -69,11 +76,14 @@ export const useGeometry = create<GeometryStore>((set) => ({
   points: [],
   segments: [],
   parallels: [],
+  angleBisectors: [],
   activeTool: 'move',
   selectedPointId: null,
   selectedLineId: null,
   hoveredSegmentId: null,
   hoveredParallelId: null,
+  hoveredBisectorId: null,
+  bisectorArm1Id: null,
   nextPointIndex: 0,
   history: [],
   saved: false,
@@ -86,13 +96,15 @@ export const useGeometry = create<GeometryStore>((set) => ({
   clearToast: () => set({ toast: null }),
 
   setTool: (tool) =>
-    set({ activeTool: tool, selectedPointId: null, selectedLineId: null, hoveredSegmentId: null, hoveredParallelId: null }),
+    set({ activeTool: tool, selectedPointId: null, selectedLineId: null, hoveredSegmentId: null, hoveredParallelId: null, hoveredBisectorId: null, bisectorArm1Id: null }),
 
   selectPoint: (id) => set({ selectedPointId: id }),
   selectLine: (id) => set({ selectedLineId: id }),
-  clearSelection: () => set({ selectedPointId: null, selectedLineId: null }),
+  clearSelection: () => set({ selectedPointId: null, selectedLineId: null, bisectorArm1Id: null }),
   setHoveredSegment: (id) => set({ hoveredSegmentId: id }),
   setHoveredParallel: (id) => set({ hoveredParallelId: id }),
+  setHoveredBisector: (id) => set({ hoveredBisectorId: id }),
+  setBisectorArm1: (id) => set({ bisectorArm1Id: id }),
 
   addFreePoint: (x, y) =>
     set((s) => {
@@ -221,6 +233,25 @@ export const useGeometry = create<GeometryStore>((set) => ({
       }
     }),
 
+  addAngleBisector: (vertexId, arm1Id, arm2Id) =>
+    set((s) => {
+      if (vertexId === arm1Id || vertexId === arm2Id || arm1Id === arm2Id) {
+        return { selectedPointId: null, bisectorArm1Id: null }
+      }
+      const dup = s.angleBisectors.some(
+        (ab) =>
+          ab.vertexId === vertexId &&
+          ((ab.arm1Id === arm1Id && ab.arm2Id === arm2Id) || (ab.arm1Id === arm2Id && ab.arm2Id === arm1Id)),
+      )
+      if (dup) return { selectedPointId: null, bisectorArm1Id: null }
+      return {
+        history: [...s.history, snapshot(s)].slice(-HISTORY_LIMIT),
+        angleBisectors: [...s.angleBisectors, { id: uid('bis'), vertexId, arm1Id, arm2Id, visible: true }],
+        selectedPointId: null,
+        bisectorArm1Id: null,
+      }
+    }),
+
   beginDrag: () => set((s) => ({ history: [...s.history, snapshot(s)].slice(-HISTORY_LIMIT) })),
 
   movePoint: (id, x, y) =>
@@ -254,15 +285,18 @@ export const useGeometry = create<GeometryStore>((set) => ({
       const isPoint = s.points.some((p) => p.id === id)
       const isSeg = s.segments.some((sg) => sg.id === id)
       const isPar = s.parallels.some((pa) => pa.id === id)
-      if (!isPoint && !isSeg && !isPar) return {}
+      const isBis = s.angleBisectors.some((ab) => ab.id === id)
+      if (!isPoint && !isSeg && !isPar && !isBis) return {}
       let points = s.points
       let segments = s.segments
       let parallels = s.parallels
+      let angleBisectors = s.angleBisectors
       if (isPoint) {
         const dependentSegs = segments.filter((sg) => sg.p1Id === id || sg.p2Id === id)
         const depIds = new Set(dependentSegs.map((sg) => sg.id))
         segments = segments.filter((sg) => !depIds.has(sg.id))
         parallels = parallels.filter((pa) => pa.pointId !== id && !depIds.has(pa.segmentId))
+        angleBisectors = angleBisectors.filter((ab) => ab.vertexId !== id && ab.arm1Id !== id && ab.arm2Id !== id)
         points = points.filter((p) => {
           if (p.id === id) return false
           const c = p.constraint
@@ -272,16 +306,18 @@ export const useGeometry = create<GeometryStore>((set) => ({
       } else if (isSeg) {
         segments = segments.filter((sg) => sg.id !== id)
         parallels = parallels.filter((pa) => pa.segmentId !== id)
-        // Remove points constrained to this segment.
         points = points.filter((p) => !(p.constraint?.type === 'segment' && p.constraint.segmentId === id))
       } else if (isPar) {
         parallels = parallels.filter((pa) => pa.id !== id)
+      } else if (isBis) {
+        angleBisectors = angleBisectors.filter((ab) => ab.id !== id)
       }
       return {
         history: [...s.history, snapshot(s)].slice(-HISTORY_LIMIT),
         points,
         segments,
         parallels,
+        angleBisectors,
         selectedPointId: s.selectedPointId === id ? null : s.selectedPointId,
         selectedLineId: s.selectedLineId === id ? null : s.selectedLineId,
       }
@@ -303,6 +339,7 @@ export const useGeometry = create<GeometryStore>((set) => ({
       points: s.points.map((p) => (p.id === id ? { ...p, visible: p.visible === false } : p)),
       segments: s.segments.map((sg) => (sg.id === id ? { ...sg, visible: sg.visible === false } : sg)),
       parallels: s.parallels.map((pa) => (pa.id === id ? { ...pa, visible: pa.visible === false } : pa)),
+      angleBisectors: s.angleBisectors.map((ab) => (ab.id === id ? { ...ab, visible: ab.visible === false } : ab)),
       selectedPointId: s.selectedPointId === id ? null : s.selectedPointId,
       selectedLineId: s.selectedLineId === id ? null : s.selectedLineId,
     })),
@@ -318,6 +355,8 @@ export const useGeometry = create<GeometryStore>((set) => ({
         selectedLineId: null,
         hoveredSegmentId: null,
         hoveredParallelId: null,
+        hoveredBisectorId: null,
+        bisectorArm1Id: null,
       }
     }),
 
@@ -326,12 +365,15 @@ export const useGeometry = create<GeometryStore>((set) => ({
       points: [],
       segments: [],
       parallels: [],
+      angleBisectors: [],
       history: [],
       nextPointIndex: 0,
       selectedPointId: null,
       selectedLineId: null,
       hoveredSegmentId: null,
       hoveredParallelId: null,
+      hoveredBisectorId: null,
+      bisectorArm1Id: null,
       saved: false,
     }),
 

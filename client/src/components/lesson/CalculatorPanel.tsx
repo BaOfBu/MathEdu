@@ -66,7 +66,10 @@ export default function CalculatorPanel({ onClose }: { onClose: () => void }) {
         </div>
 
         <div className={mode === '2' ? 'grid grid-cols-2 gap-3' : ''}>
-          <div className="space-y-1.5">
+          <div
+            onClick={() => setActive('1')}
+            className={`space-y-1.5 cursor-pointer rounded-xl p-1 -m-1 transition-all ${active === '1' ? 'ring-2 ring-pink-400 dark:ring-pink-500' : ''}`}
+          >
             <div className="h-7 bg-pink-50 dark:bg-pink-950/30 border border-pink-200 dark:border-pink-800/40 rounded-lg px-2 flex items-center font-mono text-xs text-pink-600 dark:text-pink-400 overflow-x-auto whitespace-nowrap">
               {expr1 || <span className="text-slate-400">Chọn đoạn thẳng...</span>}
             </div>
@@ -75,7 +78,10 @@ export default function CalculatorPanel({ onClose }: { onClose: () => void }) {
             </div>
           </div>
           {mode === '2' && (
-            <div className="space-y-1.5">
+            <div
+              onClick={() => setActive('2')}
+              className={`space-y-1.5 cursor-pointer rounded-xl p-1 -m-1 transition-all ${active === '2' ? 'ring-2 ring-sky-400 dark:ring-sky-500' : ''}`}
+            >
               <div className="h-7 bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800/40 rounded-lg px-2 flex items-center font-mono text-xs text-sky-600 dark:text-sky-400 overflow-x-auto whitespace-nowrap">
                 {expr2 || <span className="text-slate-400">Chọn đoạn thẳng...</span>}
               </div>

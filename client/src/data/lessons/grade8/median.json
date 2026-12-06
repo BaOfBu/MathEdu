@@ -1,0 +1,83 @@
+{
+  "id": "median",
+  "grade": 8,
+  "title": "Đường trung bình trong tam giác",
+  "subtitle": "Chuyên đề Hình học",
+  "status": "active",
+  "intro": {
+    "badge": "Cùng khám phá",
+    "text": "Trong tam giác, đoạn thẳng nối trung điểm hai cạnh được gọi là đường trung bình. Đường trung bình có những tính chất gì? Chúng ta hãy cùng khám phá ở bài học ngày hôm nay nhé!",
+    "image": "https://res.cloudinary.com/dirbcviix/image/upload/v1781348887/ChatGPT_Image_15_19_31_13_thg_6_2026_jdbon0.png",
+    "startLabel": "Bắt đầu khám phá"
+  },
+  "menu": [
+    { "id": "learn", "label": "Bắt đầu học", "icon": "play", "enabled": true },
+    { "id": "reinforce", "label": "Củng cố", "icon": "puzzle", "enabled": false },
+    { "id": "practice", "label": "Luyện tập", "icon": "dumbbell", "enabled": false },
+    { "id": "quiz", "label": "Kiểm tra", "icon": "clipboard", "enabled": false }
+  ],
+  "tabs": [
+    {
+      "id": 1,
+      "label": "Đường trung bình",
+      "lockHint": "",
+      "task": {
+        "title": "Nhiệm vụ thực hành",
+        "text": "Hãy vẽ tam giác ABC. Lấy M là trung điểm của AB, N là trung điểm của AC. Nối M và N. Sau khi vẽ xong, hãy bấm vào nút \"Lưu hình\".",
+        "guide": [
+          "Vẽ tam giác: Dùng công cụ \"Đoạn thẳng\" để nối 3 điểm A, B, C.",
+          "Tạo trung điểm: Dùng công cụ \"Trung điểm\", bấm chọn hai điểm A và B để tạo M, rồi chọn A và C để tạo N.",
+          "Nối MN: Dùng công cụ \"Đoạn thẳng\" để nối M và N."
+        ],
+        "saveCheck": null,
+        "failTitle": "",
+        "failMessage": ""
+      },
+      "questions": [],
+      "practices": []
+    }
+  ],
+  "theorem": {
+    "badge": "KIẾN THỨC TRỌNG TÂM",
+    "title": "Đường trung bình của tam giác",
+    "statement": "Đoạn thẳng nối trung điểm hai cạnh của tam giác gọi là đường trung bình của tam giác. Đường trung bình của tam giác song song với cạnh thứ ba và bằng nửa cạnh thứ ba.",
+    "gt": "Cho △ABC, M là trung điểm AB, N là trung điểm AC.",
+    "ratios": [
+      { "left": ["MN"], "right": ["BC"] }
+    ],
+    "figureCaption": "△ABC có MN là đường trung bình",
+    "okLabel": "Đã ghi nhớ"
+  },
+  "converse": {
+    "badge": "CHÚC MỪNG HOÀN THÀNH BÀI HỌC",
+    "title": "Tính chất đường trung bình",
+    "statement": "Đường trung bình của tam giác song song với cạnh thứ ba và bằng nửa cạnh thứ ba.",
+    "gt": "Cho △ABC, M là trung điểm AB, N là trung điểm AC.",
+    "ratios": [
+      { "left": ["MN"], "right": ["BC"] }
+    ],
+    "conclusion": "MN ∥ BC và MN = BC/2",
+    "congrats": "Chúc mừng em đã hoàn thành bài học Đường trung bình trong tam giác!",
+    "okLabel": "Hoàn thành bài học"
+  },
+  "realWorld": {
+    "badge": "ÁP DỤNG THỰC TẾ",
+    "title": "Ứng dụng của đường trung bình",
+    "text": "Đường trung bình được ứng dụng rộng rãi trong xây dựng, thiết kế và đo đạc.",
+    "question": "Đường trung bình của tam giác có tính chất gì?",
+    "image": "https://res.cloudinary.com/dirbcviix/image/upload/v1781348887/ChatGPT_Image_15_19_31_13_thg_6_2026_jdbon0.png",
+    "imageFallback": "https://placehold.co/600x240/fce7f3/db2777?text=Duong+Trung+Binh",
+    "options": [
+      { "id": "a", "label": "Song song với cạnh thứ ba và bằng nửa cạnh thứ ba" },
+      { "id": "b", "label": "Vuông góc với cạnh thứ ba" }
+    ],
+    "correctId": "a",
+    "wrongFeedback": "Chưa chính xác! Em hãy nhớ lại tính chất đường trung bình nhé!",
+    "solution": {
+      "lead": "Theo định lí đường trung bình:",
+      "ratio": ["MN", "BC", "MN", "BC"],
+      "formula": "MN = BC/2",
+      "congrats": "Chúc mừng em!"
+    }
+  }
+}

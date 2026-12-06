@@ -51,7 +51,7 @@ describe('getLineIntersection', () => {
   const D: Point = { id: 'pd', name: 'D', x: 0, y: 10 }
   const segAB = mk('seg_ab', A, B)
   const segCD = mk('seg_cd', C, D)
-  const state: GeometryState = { points: [A, B, C, D], segments: [segAB, segCD], parallels: [] }
+  const state: GeometryState = { points: [A, B, C, D], segments: [segAB, segCD], parallels: [], angleBisectors: [] }
 
   it('finds the crossing of two segments', () => {
     const inter = getLineIntersection('seg_ab', 'seg_cd', state)
@@ -67,7 +67,7 @@ describe('getLineIntersection', () => {
     const G: Point = { id: 'pg', name: 'G', x: 0, y: 2 }
     const H: Point = { id: 'ph', name: 'H', x: 10, y: 2 }
     const segGH = mk('seg_gh', G, H)
-    const s3: GeometryState = { points: [E, F, G, H], segments: [segEF, segGH], parallels: [] }
+    const s3: GeometryState = { points: [E, F, G, H], segments: [segEF, segGH], parallels: [], angleBisectors: [] }
     expect(getLineIntersection('seg_ef', 'seg_gh', s3)).toBeNull()
   })
 })

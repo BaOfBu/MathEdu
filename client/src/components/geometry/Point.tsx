@@ -12,9 +12,12 @@ interface Props {
 export default function Point({ point, x, y, onStartDrag }: Props) {
   const activeTool = useGeometry((s) => s.activeTool)
   const selectedPointId = useGeometry((s) => s.selectedPointId)
+  const bisectorArm1Id = useGeometry((s) => s.bisectorArm1Id)
   const selectPoint = useGeometry((s) => s.selectPoint)
+  const setBisectorArm1 = useGeometry((s) => s.setBisectorArm1)
   const addSegment = useGeometry((s) => s.addSegment)
   const addMidpoint = useGeometry((s) => s.addMidpoint)
+  const addAngleBisector = useGeometry((s) => s.addAngleBisector)
   const clearSelection = useGeometry((s) => s.clearSelection)
   const setRenameTarget = useGeometry((s) => s.setRenameTarget)
   const deleteObject = useGeometry((s) => s.deleteObject)
@@ -53,6 +56,18 @@ export default function Point({ point, x, y, onStartDrag }: Props) {
       else clearSelection()
     } else if (activeTool === 'parallel') {
       if (selectedPointId === null) selectPoint(point.id)
+    } else if (activeTool === 'angleBisector') {
+      if (selectedPointId === null) {
+        selectPoint(point.id)
+        showToast('Đã chọn cạnh 1. Hãy chọn ĐỈNH góc.')
+      } else if (bisectorArm1Id === null) {
+        if (point.id === selectedPointId) return
+        setBisectorArm1(point.id)
+        showToast('Đã chọn đỉnh. Hãy chọn điểm trên cạnh thứ hai.')
+      } else {
+        if (point.id === selectedPointId || point.id === bisectorArm1Id) return
+        addAngleBisector(bisectorArm1Id, selectedPointId, point.id)
+      }
     }
   }
 

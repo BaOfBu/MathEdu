@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import PanelShell from './PanelShell'
 import { useLesson } from '../../store/lesson'
 import { useGeometry } from '../../store/geometry'
@@ -38,7 +38,18 @@ export default function PracticeModal({ practice, onClose, onDone }: Props) {
   const addError = useLesson((s) => s.addError)
   const showToast = useGeometry((s) => s.showToast)
   const [values, setValues] = useState<Record<string, string>>({})
+  const [compareChoices, setCompareChoices] = useState<Record<string, number>>({})
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
+
+  useEffect(() => {
+    if (feedback?.type === 'success') {
+      const t = setTimeout(() => {
+        onDone()
+        onClose()
+      }, 5000)
+      return () => clearTimeout(t)
+    }
+  }, [feedback])
 
   const errorKey = practice.id as 'p1' | 'p2' | 'p3'
 
@@ -51,8 +62,6 @@ export default function PracticeModal({ practice, onClose, onDone }: Props) {
     const results = items.map((item) => isApproxRatio(values[`r${item.label[0]}`] ?? '', parseTarget(item.answer)))
     if (results.every(Boolean)) {
       setFeedback({ type: 'success', text: `${practice.successTitle} ${practice.successText}` })
-      onDone()
-      setTimeout(onClose, 1800)
     } else {
       const wrongIdx = results.findIndex((r) => !r)
       const item = items[wrongIdx]
@@ -64,6 +73,26 @@ export default function PracticeModal({ practice, onClose, onDone }: Props) {
 
   function submitCompare() {
     const items = practice.compareItems!
+    const hasChoice = items.some((item) => item.choiceOptions)
+    if (hasChoice) {
+      const results = items.map((item) => {
+        const idx = compareChoices[item.label[0]] ?? -1
+        if (idx === -1) return false
+        return item.expected === 'equal' ? idx === 0 : idx === 1
+      })
+      if (results.every(Boolean)) {
+        setFeedback({ type: 'success', text: `${practice.successTitle} ${practice.successText}` })
+      } else {
+        const wrongIdx = results.findIndex((r) => !r)
+        const item = items[wrongIdx]
+        const chosen = compareChoices[item.label[0]] ?? -1
+        const chosenText = chosen >= 0 ? item.choiceOptions![chosen] : 'Chưa chọn'
+        addError(errorKey, { input: chosenText, reason: item.hint })
+        recordMistake(`${practice.title} (${item.label})`, chosenText, item.hint)
+        setFeedback({ type: 'error', text: `Gợi ý: ${item.hint}` })
+      }
+      return
+    }
     const results = items.map((item) => {
       const v = values[`c${item.label[0]}`] ?? ''
       if (item.expected === 'equal') {
@@ -74,8 +103,6 @@ export default function PracticeModal({ practice, onClose, onDone }: Props) {
     })
     if (results.every(Boolean)) {
       setFeedback({ type: 'success', text: `${practice.successTitle} ${practice.successText}` })
-      onDone()
-      setTimeout(onClose, 1800)
     } else {
       const wrongIdx = results.findIndex((r) => !r)
       const item = items[wrongIdx]
@@ -89,8 +116,6 @@ export default function PracticeModal({ practice, onClose, onDone }: Props) {
     const result = gradeProof(values)
     if (result.allCorrect) {
       setFeedback({ type: 'success', text: `${practice.successTitle} ${practice.successText}` })
-      onDone()
-      setTimeout(onClose, 1800)
     } else {
       addError(errorKey, { input: Object.values(values).join(' | '), reason: result.reason ?? 'Chưa chính xác.' })
       recordMistake(practice.title, Object.values(values).join(' | '), result.reason ?? 'Chưa chính xác.')
@@ -146,12 +171,30 @@ export default function PracticeModal({ practice, onClose, onDone }: Props) {
           {practice.compareItems!.map((item) => (
             <div key={item.label[0]} className="space-y-1">
               <p className="text-[11px] text-slate-600 dark:text-slate-400 font-bold">{item.label}</p>
-              <input
-                value={values[`c${item.label[0]}`] ?? ''}
-                onChange={(e) => setVal(`c${item.label[0]}`, e.target.value)}
-                placeholder="So sánh & viết tỉ lệ thức (nếu có)..."
-                className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500"
-              />
+              {item.choiceOptions ? (
+                <div className="grid grid-cols-2 gap-2">
+                  {item.choiceOptions.map((opt, i) => (
+                    <button
+                      key={i}
+                      onClick={() => setCompareChoices((prev) => ({ ...prev, [item.label[0]]: i }))}
+                      className={`py-2 px-3 rounded-xl font-bold text-xs transition-all border ${
+                        compareChoices[item.label[0]] === i
+                          ? 'bg-emerald-600 border-emerald-600 text-white'
+                          : 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 hover:border-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/20 text-slate-700 dark:text-slate-200'
+                      }`}
+                    >
+                      {opt}
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <input
+                  value={values[`c${item.label[0]}`] ?? ''}
+                  onChange={(e) => setVal(`c${item.label[0]}`, e.target.value)}
+                  placeholder={item.formatHint ?? 'So sánh & viết tỉ lệ thức (nếu có)...'}
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500"
+                />
+              )}
             </div>
           ))}
           <button onClick={submitCompare} className="w-full py-2.5 rounded-xl font-bold text-xs bg-emerald-600 hover:bg-emerald-500 text-white transition-all">
@@ -172,7 +215,12 @@ export default function PracticeModal({ practice, onClose, onDone }: Props) {
       )}
 
       {feedback && (
-        <div className="mt-4">
+        <div className="mt-4 space-y-2">
+          {feedback.type === 'success' && (
+            <div className="p-3 rounded-xl text-xs font-bold border leading-relaxed bg-emerald-100 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-600/50">
+              ✓ Trả lời chính xác!
+            </div>
+          )}
           {feedback.type === 'success' ? <SuccessBox title={practice.successTitle} text={practice.successText} /> : <ErrorBox text={feedback.text} />}
         </div>
       )}

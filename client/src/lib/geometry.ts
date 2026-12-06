@@ -1,4 +1,4 @@
-import type { Point, Segment, Parallel, GeometryState, XY, Endpoints, LineEndpoints } from '../types'
+import type { Point, Segment, Parallel, AngleBisector, GeometryState, XY, Endpoints, LineEndpoints } from '../types'
 
 // Pure geometry math. No React, no DOM — fully unit-testable.
 // Ported from thales.html and refactored to take explicit state arguments.
@@ -157,6 +157,33 @@ export function calculateParallelCoords(p0: XY, p1: XY, p2: XY): Endpoints | nul
   }
 }
 
+// Endpoints of the angle bisector ray from vertex through the bisector of angle(arm1, vertex, arm2).
+export function calculateAngleBisectorCoords(vertex: XY, arm1: XY, arm2: XY): Endpoints | null {
+  const v1x = arm1.x - vertex.x
+  const v1y = arm1.y - vertex.y
+  const v2x = arm2.x - vertex.x
+  const v2y = arm2.y - vertex.y
+  const len1 = Math.hypot(v1x, v1y)
+  const len2 = Math.hypot(v2x, v2y)
+  if (len1 === 0 || len2 === 0) return null
+  const u1x = v1x / len1
+  const u1y = v1y / len1
+  const u2x = v2x / len2
+  const u2y = v2y / len2
+  const bx = u1x + u2x
+  const by = u1y + u2y
+  const bLen = Math.hypot(bx, by)
+  if (bLen === 0) return null
+  const ux = bx / bLen
+  const uy = by / bLen
+  return {
+    x1: vertex.x,
+    y1: vertex.y,
+    x2: vertex.x + EXT * ux,
+    y2: vertex.y + EXT * uy,
+  }
+}
+
 // Endpoints of the infinite line through p1p2, extended for rendering.
 export function calculateInfiniteLineCoords(p1: XY, p2: XY): Endpoints | null {
   const dx = p2.x - p1.x
@@ -174,9 +201,9 @@ export function calculateInfiniteLineCoords(p1: XY, p2: XY): Endpoints | null {
 }
 
 // Returns a NEW points array with all constraints resolved (up to 5 passes).
-export function resolveConstraints(points: Point[], segments: Segment[], parallels: Parallel[]): Point[] {
+export function resolveConstraints(points: Point[], segments: Segment[], parallels: Parallel[], angleBisectors: AngleBisector[] = []): Point[] {
   const pts: Point[] = points.map((p) => ({ ...p }))
-  const state: GeometryState = { points: pts, segments, parallels }
+  const state: GeometryState = { points: pts, segments, parallels, angleBisectors }
   for (let iter = 0; iter < 5; iter++) {
     for (const pt of pts) {
       const c = pt.constraint

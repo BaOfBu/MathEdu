@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useLesson } from '../../store/lesson'
 import { useGeometry } from '../../store/geometry'
 import { hasNoChangeMeaning, hasEqualMeaning } from '../../lib/grading'
@@ -24,6 +24,26 @@ function BotAvatar() {
   )
 }
 
+function ChoiceButtons({ options, onPick, selected }: { options: string[]; onPick: (i: number) => void; selected?: number | null }) {
+  return (
+    <div className="grid grid-cols-2 gap-2">
+      {options.map((opt, i) => (
+        <button
+          key={i}
+          onClick={() => onPick(i)}
+          className={`py-2.5 px-3 rounded-xl font-bold text-xs transition-all border ${
+            selected === i
+              ? 'bg-pink-600 border-pink-600 text-white'
+              : 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 hover:border-pink-400 hover:bg-pink-50 dark:hover:bg-pink-950/20 text-slate-700 dark:text-slate-200'
+          }`}
+        >
+          {opt}
+        </button>
+      ))}
+    </div>
+  )
+}
+
 const SINGLE_FEEDBACK: Record<string, { success: string; wrong: string; taskName: string }> = {
   q1: {
     success: 'Chính xác! Từ đó ta có thể thấy, khi thay đổi đơn vị đo, tỉ số độ dài của hai đoạn thẳng không thay đổi. Ta gọi tỉ số đó là tỉ số của hai đoạn thẳng.',
@@ -42,14 +62,44 @@ export default function QuestionBubble({ question, onClose, onDone }: Props) {
   const showToast = useGeometry((s) => s.showToast)
 
   const isCompare3 = question.kind === 'compare3'
+  const hasChoice = !!question.options
   const [singleValue, setSingleValue] = useState('')
+  const [choiceIdx, setChoiceIdx] = useState<number | null>(null)
   const [step, setStep] = useState<1 | 2>(1)
   const [compareValues, setCompareValues] = useState<string[]>(question.items ? question.items.map(() => '') : [])
+  const [compareChoices, setCompareChoices] = useState<number[]>(question.items ? question.items.map(() => -1) : [])
   const [step2Value, setStep2Value] = useState('')
+  const [step2Choice, setStep2Choice] = useState<number | null>(null)
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
+
+  useEffect(() => {
+    if (feedback?.type === 'success') {
+      const t = setTimeout(() => {
+        onDone()
+        onClose()
+      }, 5000)
+      return () => clearTimeout(t)
+    }
+  }, [feedback])
 
   function submitSingle() {
     const fb = SINGLE_FEEDBACK[question.id]
+    if (hasChoice) {
+      if (choiceIdx === null) {
+        setFeedback({ type: 'error', text: 'Em hãy chọn một đáp án nhé!' })
+        return
+      }
+      if (choiceIdx === question.correctIndex) {
+        setFeedback({ type: 'success', text: fb.success })
+      } else {
+        const key = (question.id === 'q1' ? 'q1' : 'q2') as 'q1' | 'q2'
+        const chosen = question.options![choiceIdx]
+        addError(key, { input: chosen, reason: fb.wrong })
+        recordMistake(fb.taskName, chosen, fb.wrong)
+        setFeedback({ type: 'error', text: fb.wrong })
+      }
+      return
+    }
     const grader = question.id === 'q1' ? hasNoChangeMeaning : hasEqualMeaning
     if (!singleValue.trim()) {
       setFeedback({ type: 'error', text: 'Vui lòng nhập câu trả lời của em!' })
@@ -57,8 +107,6 @@ export default function QuestionBubble({ question, onClose, onDone }: Props) {
     }
     if (grader(singleValue)) {
       setFeedback({ type: 'success', text: fb.success })
-      onDone()
-      setTimeout(onClose, 1600)
     } else {
       const key = (question.id === 'q1' ? 'q1' : 'q2') as 'q1' | 'q2'
       addError(key, { input: singleValue, reason: fb.wrong })
@@ -68,6 +116,25 @@ export default function QuestionBubble({ question, onClose, onDone }: Props) {
   }
 
   function submitCompareStep1() {
+    const hasChoiceOpts = !!question.choiceOptions
+    if (hasChoiceOpts) {
+      if (compareChoices.some((c) => c === -1)) {
+        setFeedback({ type: 'error', text: 'Em hãy chọn đáp án cho đủ cả 3 câu a, b, c nhé!' })
+        return
+      }
+      const allCorrect = compareChoices.every((c) => c === question.choiceCorrect)
+      if (allCorrect) {
+        setStep(2)
+        setFeedback(null)
+      } else {
+        const wrongIdx = compareChoices.findIndex((c) => c !== question.choiceCorrect)
+        const label = ['a', 'b', 'c'][wrongIdx]
+        addError('q3_step1', { input: compareChoices.map((c) => question.choiceOptions![c]).join(' | '), reason: `Câu ${label} chưa nhận ra hai tỉ số bằng nhau.` })
+        recordMistake('Câu hỏi 3 (So sánh tỉ số)', compareChoices.map((c) => question.choiceOptions![c]).join(' | '), `Câu ${label} chưa chính xác.`)
+        setFeedback({ type: 'error', text: `Em hãy dùng Hộp tính toán (chế độ 2 cặp) để kiểm tra lại câu ${label} xem các cặp tỉ số có bằng nhau không nhé!` })
+      }
+      return
+    }
     const allEqual = compareValues.every((v) => hasEqualMeaning(v))
     if (!compareValues.every((v) => v.trim())) {
       setFeedback({ type: 'error', text: 'Em hãy trả lời đủ cả 3 câu a, b, c nhé!' })
@@ -86,14 +153,27 @@ export default function QuestionBubble({ question, onClose, onDone }: Props) {
   }
 
   function submitCompareStep2() {
+    const step2Opts = question.step2?.choiceOptions
+    if (step2Opts) {
+      if (step2Choice === null) {
+        setFeedback({ type: 'error', text: 'Em hãy chọn một đáp án nhé!' })
+        return
+      }
+      if (step2Choice === question.step2!.choiceCorrect) {
+        setFeedback({ type: 'success', text: 'Chính xác! Dù D thay đổi vị trí, các tỉ số vẫn luôn bằng nhau.' })
+      } else {
+        addError('q3_step2', { input: step2Opts[step2Choice], reason: 'Dù D thay đổi vị trí, tỉ số hai vế vẫn luôn bằng nhau.' })
+        recordMistake('Câu hỏi 3 (Kéo thả điểm D)', step2Opts[step2Choice], 'Dù D thay đổi vị trí, tỉ số hai vế vẫn luôn bằng nhau.')
+        setFeedback({ type: 'error', text: 'Em hãy chọn công cụ "Chọn", kéo thả điểm D trượt dọc trên cạnh AB và quan sát kết quả trong Hộp tính toán nhé!' })
+      }
+      return
+    }
     if (!step2Value.trim()) {
       setFeedback({ type: 'error', text: 'Vui lòng nhập kết quả của em!' })
       return
     }
     if (hasEqualMeaning(step2Value)) {
       setFeedback({ type: 'success', text: 'Chính xác! Dù D thay đổi vị trí, các tỉ số vẫn luôn bằng nhau.' })
-      onDone()
-      setTimeout(onClose, 1600)
     } else {
       addError('q3_step2', { input: step2Value, reason: 'Dù D thay đổi vị trí, tỉ số hai vế vẫn luôn bằng nhau.' })
       recordMistake('Câu hỏi 3 (Kéo thả điểm D)', step2Value, 'Dù D thay đổi vị trí, tỉ số hai vế vẫn luôn bằng nhau.')
@@ -115,12 +195,22 @@ export default function QuestionBubble({ question, onClose, onDone }: Props) {
                   {question.items!.map((item, i) => (
                     <div key={i} className="flex items-center gap-2">
                       <span className="text-[11px] text-slate-600 dark:text-slate-400 font-bold shrink-0 w-24">{item}</span>
-                      <input
-                        value={compareValues[i]}
-                        onChange={(e) => setCompareValues((prev) => prev.map((v, idx) => (idx === i ? e.target.value : v)))}
-                        placeholder="Nhận xét của em..."
-                        className="flex-1 px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-pink-500"
-                      />
+                      {question.choiceOptions ? (
+                        <div className="flex-1">
+                          <ChoiceButtons
+                            options={question.choiceOptions}
+                            selected={compareChoices[i]}
+                            onPick={(idx) => setCompareChoices((prev) => prev.map((c, ci) => (ci === i ? idx : c)))}
+                          />
+                        </div>
+                      ) : (
+                        <input
+                          value={compareValues[i]}
+                          onChange={(e) => setCompareValues((prev) => prev.map((v, idx) => (idx === i ? e.target.value : v)))}
+                          placeholder="Nhận xét của em..."
+                          className="flex-1 px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-pink-500"
+                        />
+                      )}
                     </div>
                   ))}
                   <button onClick={submitCompareStep1} className="w-full py-2.5 rounded-xl font-bold text-xs bg-pink-600 hover:bg-pink-500 text-white transition-all">
@@ -132,15 +222,26 @@ export default function QuestionBubble({ question, onClose, onDone }: Props) {
                   <div className="bg-slate-100 dark:bg-slate-950/60 p-3 rounded-xl border border-slate-200 dark:border-slate-800 text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed">
                     {question.step2!.text}
                   </div>
-                  <div>
-                    <label className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold block mb-1">{question.step2!.answerLabel}</label>
-                    <input
-                      value={step2Value}
-                      onChange={(e) => setStep2Value(e.target.value)}
-                      placeholder="Vẫn bằng nhau? ..."
-                      className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-pink-500"
-                    />
-                  </div>
+                  {question.step2!.choiceOptions ? (
+                    <div>
+                      <label className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold block mb-1">{question.step2!.answerLabel}</label>
+                      <ChoiceButtons
+                        options={question.step2!.choiceOptions}
+                        selected={step2Choice}
+                        onPick={setStep2Choice}
+                      />
+                    </div>
+                  ) : (
+                    <div>
+                      <label className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold block mb-1">{question.step2!.answerLabel}</label>
+                      <input
+                        value={step2Value}
+                        onChange={(e) => setStep2Value(e.target.value)}
+                        placeholder="Vẫn bằng nhau? ..."
+                        className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-pink-500"
+                      />
+                    </div>
+                  )}
                   <button onClick={submitCompareStep2} className="w-full py-2.5 rounded-xl font-bold text-xs bg-pink-600 hover:bg-pink-500 text-white transition-all">
                     Gửi câu trả lời
                   </button>
@@ -150,12 +251,20 @@ export default function QuestionBubble({ question, onClose, onDone }: Props) {
               <div className="space-y-2.5">
                 <div>
                   <label className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold block mb-1">{question.answerLabel}</label>
-                  <input
-                    value={singleValue}
-                    onChange={(e) => setSingleValue(e.target.value)}
-                    placeholder={question.placeholder}
-                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-pink-500"
-                  />
+                  {hasChoice ? (
+                    <ChoiceButtons
+                      options={question.options!}
+                      selected={choiceIdx}
+                      onPick={setChoiceIdx}
+                    />
+                  ) : (
+                    <input
+                      value={singleValue}
+                      onChange={(e) => setSingleValue(e.target.value)}
+                      placeholder={question.placeholder}
+                      className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-pink-500"
+                    />
+                  )}
                 </div>
                 <button onClick={submitSingle} className="w-full py-2.5 rounded-xl font-bold text-xs bg-pink-600 hover:bg-pink-500 text-white transition-all">
                   Gửi câu trả lời
