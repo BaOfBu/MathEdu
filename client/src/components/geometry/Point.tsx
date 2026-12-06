@@ -14,6 +14,7 @@ export default function Point({ point, x, y, onStartDrag }: Props) {
   const selectedPointId = useGeometry((s) => s.selectedPointId)
   const selectPoint = useGeometry((s) => s.selectPoint)
   const addSegment = useGeometry((s) => s.addSegment)
+  const addMidpoint = useGeometry((s) => s.addMidpoint)
   const clearSelection = useGeometry((s) => s.clearSelection)
   const setRenameTarget = useGeometry((s) => s.setRenameTarget)
   const deleteObject = useGeometry((s) => s.deleteObject)
@@ -21,6 +22,7 @@ export default function Point({ point, x, y, onStartDrag }: Props) {
 
   const isSelected = point.id === selectedPointId
   const isConstrainedInter = point.constraint?.type === 'intersection'
+  const isConstrainedMid = point.constraint?.type === 'midpoint'
 
   const fill = isSelected ? '#f59e0b' : 'var(--point-fill)'
   const r = isSelected ? 7 : 5.5
@@ -36,10 +38,18 @@ export default function Point({ point, x, y, onStartDrag }: Props) {
         showToast('Điểm giao điểm được khóa cố định theo vị trí 2 đường thẳng!')
         return
       }
+      if (isConstrainedMid) {
+        showToast('Điểm trung điểm được khóa cố định giữa 2 điểm!')
+        return
+      }
       onStartDrag(point.id, e)
     } else if (activeTool === 'segment') {
       if (selectedPointId === null) selectPoint(point.id)
       else if (selectedPointId !== point.id) addSegment(selectedPointId, point.id)
+      else clearSelection()
+    } else if (activeTool === 'midpoint') {
+      if (selectedPointId === null) selectPoint(point.id)
+      else if (selectedPointId !== point.id) addMidpoint(selectedPointId, point.id)
       else clearSelection()
     } else if (activeTool === 'parallel') {
       if (selectedPointId === null) selectPoint(point.id)

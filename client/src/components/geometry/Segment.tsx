@@ -18,7 +18,7 @@ export default function Segment({ seg, p1, p2, getCoords, onLineClick }: Props) 
   const hoveredSegmentId = useGeometry((s) => s.hoveredSegmentId)
   const setHoveredSegment = useGeometry((s) => s.setHoveredSegment)
   const addPointOnSegment = useGeometry((s) => s.addPointOnSegment)
-  const toggleSegmentLength = useGeometry((s) => s.toggleSegmentLength)
+  const setSegmentLength = useGeometry((s) => s.setSegmentLength)
   const deleteObject = useGeometry((s) => s.deleteObject)
   const showLengths = useGeometry((s) => s.showLengths)
   const unit = useGeometry((s) => s.unit)
@@ -57,7 +57,11 @@ export default function Segment({ seg, p1, p2, getCoords, onLineClick }: Props) 
   }
   const onDblClick = (e: React.MouseEvent) => {
     e.stopPropagation()
-    toggleSegmentLength(seg.id)
+    setSegmentLength(seg.id, true)
+  }
+  const onLabelClick = (e: React.PointerEvent) => {
+    e.stopPropagation()
+    setSegmentLength(seg.id, false)
   }
 
   const midX = (p1.x + p2.x) / 2
@@ -66,28 +70,30 @@ export default function Segment({ seg, p1, p2, getCoords, onLineClick }: Props) 
   const showLen = showLengths && !seg.hideLength
 
   return (
-    <g onDoubleClick={onDblClick}>
-      <line
-        x1={p1.x}
-        y1={p1.y}
-        x2={p2.x}
-        y2={p2.y}
-        stroke="transparent"
-        strokeWidth={16}
-        className="line-click-target"
-        onPointerOver={onPointerOver}
-        onPointerOut={onPointerOut}
-        onPointerDown={onPointerDown}
-      />
-      <line x1={p1.x} y1={p1.y} x2={p2.x} y2={p2.y} stroke={stroke} strokeWidth={width} strokeLinecap="round" />
+    <>
+      <g onDoubleClick={onDblClick}>
+        <line
+          x1={p1.x}
+          y1={p1.y}
+          x2={p2.x}
+          y2={p2.y}
+          stroke="transparent"
+          strokeWidth={16}
+          className="line-click-target"
+          onPointerOver={onPointerOver}
+          onPointerOut={onPointerOut}
+          onPointerDown={onPointerDown}
+        />
+        <line x1={p1.x} y1={p1.y} x2={p2.x} y2={p2.y} stroke={stroke} strokeWidth={width} strokeLinecap="round" />
+      </g>
       {showLen && (
-        <g pointerEvents="none">
+        <g onPointerDown={onLabelClick} className="cursor-pointer">
           <rect x={midX - 22} y={midY - 22} width={44} height={18} rx={4} className="fill-white dark:fill-slate-900" opacity={0.92} />
           <text x={midX} y={midY - 8} textAnchor="middle" fontSize={12} fontWeight={700} className="fill-[#9d174d] dark:fill-[#fbcfe8]">
             {lenText}
           </text>
         </g>
       )}
-    </g>
+    </>
   )
 }

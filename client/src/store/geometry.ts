@@ -40,10 +40,11 @@ interface GeometryStore extends Snapshot {
   addSegment: (p1Id: string, p2Id: string) => void
   addParallel: (pointId: string, segmentId: string) => void
   addIntersection: (line1Id: string, line2Id: string) => void
+  addMidpoint: (p1Id: string, p2Id: string) => void
   beginDrag: () => void
   movePoint: (id: string, x: number, y: number) => void
   toggleVisibility: (id: string) => void
-  toggleSegmentLength: (id: string) => void
+  setSegmentLength: (id: string, show: boolean) => void
   deleteObject: (id: string) => void
   renamePoint: (id: string, name: string) => void
   setRenameTarget: (id: string | null) => void
@@ -189,6 +190,37 @@ export const useGeometry = create<GeometryStore>((set) => ({
       }
     }),
 
+  addMidpoint: (p1Id, p2Id) =>
+    set((s) => {
+      if (p1Id === p2Id) return { selectedPointId: null }
+      const p1 = s.points.find((p) => p.id === p1Id)
+      const p2 = s.points.find((p) => p.id === p2Id)
+      if (!p1 || !p2) return { selectedPointId: null }
+      const dup = s.points.some(
+        (p) =>
+          p.constraint?.type === 'midpoint' &&
+          ((p.constraint.p1Id === p1Id && p.constraint.p2Id === p2Id) ||
+            (p.constraint.p1Id === p2Id && p.constraint.p2Id === p1Id)),
+      )
+      if (dup) return { selectedPointId: null }
+      return {
+        history: [...s.history, snapshot(s)].slice(-HISTORY_LIMIT),
+        points: [
+          ...s.points,
+          {
+            id: uid('pt'),
+            name: getNextPointName(s.nextPointIndex),
+            x: (p1.x + p2.x) / 2,
+            y: (p1.y + p2.y) / 2,
+            visible: true,
+            constraint: { type: 'midpoint', p1Id, p2Id },
+          },
+        ],
+        nextPointIndex: s.nextPointIndex + 1,
+        selectedPointId: null,
+      }
+    }),
+
   beginDrag: () => set((s) => ({ history: [...s.history, snapshot(s)].slice(-HISTORY_LIMIT) })),
 
   movePoint: (id, x, y) =>
@@ -206,14 +238,15 @@ export const useGeometry = create<GeometryStore>((set) => ({
           return { ...p, constraint: { ...c, t } }
         }
         if (c && c.type === 'intersection') return p
+        if (c && c.type === 'midpoint') return p
         const pos = snapToGrid(x, y)
         return { ...p, x: pos.x, y: pos.y }
       }),
     })),
 
-  toggleSegmentLength: (id) =>
+  setSegmentLength: (id, show) =>
     set((s) => ({
-      segments: s.segments.map((sg) => (sg.id === id ? { ...sg, hideLength: !sg.hideLength } : sg)),
+      segments: s.segments.map((sg) => (sg.id === id ? { ...sg, hideLength: !show } : sg)),
     })),
 
   deleteObject: (id) =>
@@ -230,7 +263,12 @@ export const useGeometry = create<GeometryStore>((set) => ({
         const depIds = new Set(dependentSegs.map((sg) => sg.id))
         segments = segments.filter((sg) => !depIds.has(sg.id))
         parallels = parallels.filter((pa) => pa.pointId !== id && !depIds.has(pa.segmentId))
-        points = points.filter((p) => p.id !== id)
+        points = points.filter((p) => {
+          if (p.id === id) return false
+          const c = p.constraint
+          if (c?.type === 'midpoint' && (c.p1Id === id || c.p2Id === id)) return false
+          return true
+        })
       } else if (isSeg) {
         segments = segments.filter((sg) => sg.id !== id)
         parallels = parallels.filter((pa) => pa.segmentId !== id)

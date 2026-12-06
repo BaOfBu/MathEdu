@@ -117,6 +117,16 @@ describe('resolveConstraints', () => {
     expect(x!.x).toBeCloseTo(5)
     expect(x!.y).toBeCloseTo(5)
   })
+
+  it('resolves a midpoint to the middle of its two points', () => {
+    const A: Point = { id: 'pa', name: 'A', x: 0, y: 0, visible: true, constraint: null }
+    const B: Point = { id: 'pb', name: 'B', x: 10, y: 8, visible: true, constraint: null }
+    const M: Point = { id: 'pm', name: 'M', x: 0, y: 0, visible: true, constraint: { type: 'midpoint', p1Id: 'pa', p2Id: 'pb' } }
+    const resolved = resolveConstraints([A, B, M], [], [])
+    const m = resolved.find((p) => p.id === 'pm')
+    expect(m!.x).toBeCloseTo(5)
+    expect(m!.y).toBeCloseTo(4)
+  })
 })
 
 describe('getNextPointName', () => {

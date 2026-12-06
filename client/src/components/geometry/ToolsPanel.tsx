@@ -44,6 +44,15 @@ function ToolIcon({ id }: { id: string }) {
           <circle cx="12" cy="12" r="1.8" fill="currentColor" stroke="none" />
         </svg>
       )
+    case 'midpoint':
+      return (
+        <svg {...common}>
+          <path strokeLinecap="round" d="M4 12h16" />
+          <circle cx="4" cy="12" r="1.6" fill="currentColor" stroke="none" />
+          <circle cx="20" cy="12" r="1.6" fill="currentColor" stroke="none" />
+          <circle cx="12" cy="12" r="2.6" fill="currentColor" stroke="none" />
+        </svg>
+      )
     case 'delete':
       return (
         <svg {...common}>
@@ -67,6 +76,7 @@ const TOOLS: ToolDef[] = [
   { id: 'segment', label: 'Đoạn thẳng' },
   { id: 'parallel', label: 'Song song' },
   { id: 'intersection', label: 'Giao điểm' },
+  { id: 'midpoint', label: 'Trung điểm' },
   { id: 'delete', label: 'Xóa' },
 ]
 

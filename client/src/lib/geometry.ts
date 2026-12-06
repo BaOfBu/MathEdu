@@ -196,6 +196,13 @@ export function resolveConstraints(points: Point[], segments: Segment[], paralle
           pt.x = inter.x
           pt.y = inter.y
         }
+      } else if (c.type === 'midpoint') {
+        const p1 = pts.find((p) => p.id === c.p1Id)
+        const p2 = pts.find((p) => p.id === c.p2Id)
+        if (p1 && p2) {
+          pt.x = (p1.x + p2.x) / 2
+          pt.y = (p1.y + p2.y) / 2
+        }
       }
     }
   }

@@ -22,7 +22,13 @@ export interface IntersectionConstraint {
   line2Id: string
 }
 
-export type PointConstraint = SegmentConstraint | IntersectionConstraint
+export interface MidpointConstraint {
+  type: 'midpoint'
+  p1Id: string
+  p2Id: string
+}
+
+export type PointConstraint = SegmentConstraint | IntersectionConstraint | MidpointConstraint
 
 export interface Point extends XY {
   id: string
@@ -57,7 +63,7 @@ export interface LineEndpoints {
   p2: XY
 }
 
-export type Tool = 'move' | 'point' | 'segment' | 'parallel' | 'intersection' | 'delete'
+export type Tool = 'move' | 'point' | 'segment' | 'parallel' | 'intersection' | 'midpoint' | 'delete'
 
 // ---------- Lesson content (3-tab progression model) ----------
 
@@ -73,6 +79,20 @@ export interface LessonMenuItem {
   label: string
   icon: string
   enabled: boolean
+}
+
+export interface QuizQuestion {
+  id: string
+  question: string
+  options: string[]
+  correctIndex: number
+  explanation?: string
+}
+
+export interface Quiz {
+  id: string
+  title: string
+  questions: QuizQuestion[]
 }
 
 export type SaveCheck = 'ab_cd' | 'triangle' | null
@@ -211,6 +231,7 @@ export interface LessonContent {
   theorem: LessonTheorem
   converse: LessonConverse
   realWorld: LessonRealWorld
+  quizzes?: Record<string, Quiz>
   ai?: { systemPrompt: string }
 }
 
