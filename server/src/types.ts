@@ -21,6 +21,7 @@ export interface User {
   userType: UserType
   role: Role
   requestAdmin?: boolean
+  bonusPoints: number
   createdAt: number
   lastActiveAt: number
 }

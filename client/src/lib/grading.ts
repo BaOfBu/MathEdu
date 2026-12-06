@@ -225,3 +225,92 @@ export function detectOperator(left: string, right: string): string | null {
   if (combined.includes('+')) return '+'
   return null
 }
+
+// ---------- Fill-blank grading ----------
+
+import type { FillBlankSlot } from '../types'
+
+const REASON_OK_FB = /gt|gia thiet|giá thiết|de bai|đề bài|giả thiết/i
+
+function checkSegmentInInput(input: string, letters: string): boolean {
+  const norm = input.toUpperCase().replace(/\s/g, '')
+  const target = letters.toUpperCase()
+  const reversed = target.split('').reverse().join('')
+  return norm.includes(target) || norm.includes(reversed)
+}
+
+function checkNumeric(input: string, expected: number): boolean {
+  const trimmed = input.trim()
+  if (!trimmed) return false
+  // Try direct parse
+  const direct = parseFloat(trimmed.replace(',', '.'))
+  if (!isNaN(direct) && Math.abs(direct - expected) < 0.01) return true
+  // Try fraction: "1/2"
+  const fracMatch = trimmed.match(/^(-?\d+(?:\.\d+)?)\s*\/\s*(-?\d+(?:\.\d+)?)$/)
+  if (fracMatch) {
+    const val = parseFloat(fracMatch[1]) / parseFloat(fracMatch[2])
+    if (!isNaN(val) && Math.abs(val - expected) < 0.01) return true
+  }
+  // Try expression like "1/2 * 10" or "0.5 x 10"
+  const exprMatch = trimmed.replace(/,/g, '.').match(/^([\d.]+)\s*\/\s*([\d.]+)\s*[x*]\s*([\d.]+)$/)
+  if (exprMatch) {
+    const val = (parseFloat(exprMatch[1]) / parseFloat(exprMatch[2])) * parseFloat(exprMatch[3])
+    if (!isNaN(val) && Math.abs(val - expected) < 0.01) return true
+  }
+  // Try Vietnamese notation "1/2 . 10" (dot with spaces = multiplication)
+  const vnMatch = trimmed.replace(/,/g, '.').match(/^([\d.]+)\s*\/\s*([\d.]+)\s*\.\s+([\d.]+)$/)
+  if (vnMatch) {
+    const val = (parseFloat(vnMatch[1]) / parseFloat(vnMatch[2])) * parseFloat(vnMatch[3])
+    if (!isNaN(val) && Math.abs(val - expected) < 0.01) return true
+  }
+  return false
+}
+
+export function gradeFillBlankSlot(slot: FillBlankSlot, input: string): boolean {
+  const val = input.trim()
+  if (!val) return false
+  const norm = removeAccents(val)
+
+  if (slot.isReason) return REASON_OK_FB.test(val)
+
+  if (slot.numericValue !== undefined) return checkNumeric(val, slot.numericValue)
+
+  if (slot.segmentLetters && !slot.mustContain) {
+    return checkSegmentInInput(val, slot.segmentLetters)
+  }
+
+  let ok = true
+  if (slot.mustContain) {
+    for (const mc of slot.mustContain) {
+      if (!norm.includes(removeAccents(mc))) { ok = false; break }
+    }
+  }
+  if (ok && slot.mustContainAny) {
+    ok = slot.mustContainAny.some((mc) => norm.includes(removeAccents(mc)))
+  }
+  if (ok && slot.segmentLetters) {
+    ok = checkSegmentInInput(val, slot.segmentLetters)
+  }
+  return ok
+}
+
+export function gradeFillBlank(values: Record<string, string>, lines: { parts: ({ t: string } | { s: FillBlankSlot })[] }[]): { allCorrect: boolean; firstWrong?: { key: string; hint: string } } {
+  for (const line of lines) {
+    for (const part of line.parts) {
+      if ('s' in part) {
+        const slot = part.s
+        if (!gradeFillBlankSlot(slot, values[slot.key] ?? '')) {
+          const hint = slot.isReason
+            ? 'Lý do ở đây là "giả thiết" (gt).'
+            : slot.numericValue !== undefined
+              ? `Giá trị đúng là ${slot.numericValue}.`
+              : slot.segmentLetters
+                ? `Cần chứa đoạn ${slot.segmentLetters} (có thể viết ${slot.segmentLetters.split('').reverse().join('')}).`
+                : 'Hãy kiểm tra lại đáp án.'
+          return { allCorrect: false, firstWrong: { key: slot.key, hint } }
+        }
+      }
+    }
+  }
+  return { allCorrect: true }
+}

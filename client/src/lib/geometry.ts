@@ -69,17 +69,37 @@ export function getAllNamedSegments(points: Point[], segments: Segment[]): Named
     }
     push(a, b)
     // Points lying on this segment split it into sub-segments.
-    const onSeg = points.filter((p) => {
-      const c = p.constraint
-      if (!c || c.type !== 'segment' || c.segmentId !== seg.id) return false
-      return p.id !== a.id && p.id !== b.id
-    })
+    // Check both constrained points AND points that geometrically lie on the segment
+    // (e.g. intersection points that happen to fall on the segment).
+    const onSeg = points
+      .filter((p) => {
+        if (p.id === a.id || p.id === b.id) return false
+        // Already constrained to this segment
+        const c = p.constraint
+        if (c && c.type === 'segment' && c.segmentId === seg.id) return true
+        // Geometric check: point is collinear with segment and between endpoints
+        return pointOnSegment(p, a, b)
+      })
+      .map((p) => ({ point: p, t: projectPointOntoSegment(p.x, p.y, a, b) }))
+      .sort((x, y) => x.t - y.t)
+      .map((x) => x.point)
     const ordered = [a, ...onSeg, b]
     for (let i = 0; i < ordered.length - 1; i++) {
       push(ordered[i], ordered[i + 1])
     }
   }
   return result
+}
+
+// Check if point p lies on segment ab (collinear and between endpoints, with tolerance).
+function pointOnSegment(p: XY, a: XY, b: XY): boolean {
+  const EPS = 2 // pixels tolerance
+  const cross = (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x)
+  const lenSq = (b.x - a.x) ** 2 + (b.y - a.y) ** 2
+  if (lenSq === 0) return false
+  if (Math.abs(cross) > EPS * Math.sqrt(lenSq)) return false
+  const dot = (p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)
+  return dot > -EPS && dot < lenSq + EPS
 }
 
 // Relative position t of the projection of (mx,my) onto line A->B.

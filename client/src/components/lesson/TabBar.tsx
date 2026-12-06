@@ -14,6 +14,8 @@ export default function TabBar({ tabs, lessonId }: Props) {
   const setActiveTab = useLesson((s) => s.setActiveTab)
   const unlockedTab2 = useLesson((s) => s.unlockedTab2)
   const unlockedTab3 = useLesson((s) => s.unlockedTab3)
+  const score = useLesson((s) => s.score)
+  const bonusScore = useLesson((s) => s.bonusScore)
   const showToast = useGeometry((s) => s.showToast)
 
   const isUnlocked = (tab: LessonTab) => {
@@ -80,6 +82,13 @@ export default function TabBar({ tabs, lessonId }: Props) {
             </div>
           )
         })}
+      </div>
+
+      <div className="ml-auto flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/40">
+          <span className="text-[10px] font-black text-amber-600 dark:text-amber-400">{score + bonusScore}đ</span>
+          {bonusScore > 0 && <span className="text-[9px] font-bold text-amber-400">(+{bonusScore} bonus)</span>}
+        </div>
       </div>
     </div>
   )

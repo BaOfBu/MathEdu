@@ -55,6 +55,13 @@ export default function ProfileModal({ onClose }: Props) {
         className="w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl p-6 space-y-3"
       >
         <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100 mb-2">Hồ sơ cá nhân</h3>
+        <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/40">
+          <span className="text-lg">🏆</span>
+          <div>
+            <p className="text-[10px] font-bold text-amber-600 dark:text-amber-400 uppercase">Điểm thưởng</p>
+            <p className="text-xl font-black text-amber-700 dark:text-amber-300">{user.bonusPoints ?? 0} điểm</p>
+          </div>
+        </div>
         {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
         <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Tên hiển thị" className={inputCls} />
         <input value={school} onChange={(e) => setSchool(e.target.value)} placeholder="Trường" className={inputCls} />

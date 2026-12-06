@@ -3,6 +3,8 @@ import { useLesson } from '../../store/lesson'
 import { useGeometry } from '../../store/geometry'
 import { hasNoChangeMeaning, hasEqualMeaning } from '../../lib/grading'
 import { recordMistake } from '../../lib/mistakes'
+import { removeAccents } from '../../lib/geometry'
+import { api } from '../../lib/api'
 import type { TabQuestion } from '../../types'
 
 interface Props {
@@ -44,6 +46,11 @@ function ChoiceButtons({ options, onPick, selected }: { options: string[]; onPic
   )
 }
 
+function hasKeyword(answer: string, keywords: string[]): boolean {
+  const a = removeAccents(answer.toLowerCase())
+  return keywords.some((k) => a.includes(removeAccents(k.toLowerCase())))
+}
+
 const SINGLE_FEEDBACK: Record<string, { success: string; wrong: string; taskName: string }> = {
   q1: {
     success: 'Chính xác! Từ đó ta có thể thấy, khi thay đổi đơn vị đo, tỉ số độ dài của hai đoạn thẳng không thay đổi. Ta gọi tỉ số đó là tỉ số của hai đoạn thẳng.',
@@ -59,6 +66,7 @@ const SINGLE_FEEDBACK: Record<string, { success: string; wrong: string; taskName
 
 export default function QuestionBubble({ question, onClose, onDone }: Props) {
   const addError = useLesson((s) => s.addError)
+  const addBonusScore = useLesson((s) => s.addBonusScore)
   const showToast = useGeometry((s) => s.showToast)
 
   const isCompare3 = question.kind === 'compare3'
@@ -71,18 +79,88 @@ export default function QuestionBubble({ question, onClose, onDone }: Props) {
   const [step2Value, setStep2Value] = useState('')
   const [step2Choice, setStep2Choice] = useState<number | null>(null)
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
+  const [showBonus, setShowBonus] = useState(false)
+  const [bonusValue, setBonusValue] = useState('')
+  const [bonusChoice, setBonusChoice] = useState<number | null>(null)
+  const [bonusFeedback, setBonusFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
 
   useEffect(() => {
     if (feedback?.type === 'success') {
+      if (question.bonus) {
+        // Don't auto-close if there's a bonus question
+        return
+      }
       const t = setTimeout(() => {
         onDone()
         onClose()
       }, 5000)
       return () => clearTimeout(t)
     }
-  }, [feedback])
+    if (bonusFeedback?.type === 'success') {
+      const t = setTimeout(() => {
+        onDone()
+        onClose()
+      }, 5000)
+      return () => clearTimeout(t)
+    }
+  }, [feedback, bonusFeedback])
+
+  function submitBonus() {
+    if (!question.bonus) return
+    // Choice-based bonus
+    if (question.bonus.choiceOptions) {
+      if (bonusChoice === null) {
+        setBonusFeedback({ type: 'error', text: 'Em hãy chọn một đáp án nhé!' })
+        return
+      }
+      if (bonusChoice === question.bonus.choiceCorrect) {
+        addBonusScore(10)
+        api.addBonusPoints(10).catch(() => {})
+        setBonusFeedback({ type: 'success', text: 'Chính xác! +10 điểm thưởng! 🌟' })
+      } else {
+        setBonusFeedback({ type: 'error', text: question.bonus.solution || 'Chưa chính xác. Em hãy thử lại nhé!' })
+      }
+      return
+    }
+    // Free-text bonus
+    if (!bonusValue.trim()) {
+      setBonusFeedback({ type: 'error', text: 'Em có thể bỏ qua hoặc nhập câu trả lời nhé!' })
+      return
+    }
+    if (hasKeyword(bonusValue, question.bonus.keywords)) {
+      addBonusScore(10)
+      api.addBonusPoints(10).catch(() => {})
+      setBonusFeedback({ type: 'success', text: 'Xuất sắc! Em chứng minh rất hay. +10 điểm thưởng! 🌟' })
+    } else {
+      setBonusFeedback({ type: 'error', text: question.bonus.solution })
+    }
+  }
+
+  function skipBonus() {
+    if (!question.bonus) return
+    setBonusFeedback({ type: 'error', text: question.bonus.solution })
+  }
 
   function submitSingle() {
+    // Keyword-based grading (new lessons)
+    if (question.keywords) {
+      if (!singleValue.trim()) {
+        setFeedback({ type: 'error', text: 'Vui lòng nhập câu trả lời của em!' })
+        return
+      }
+      if (hasKeyword(singleValue, question.keywords)) {
+        const successMsg = question.successText ?? 'Chính xác!'
+        setFeedback({ type: 'success', text: successMsg })
+        if (question.bonus) setShowBonus(true)
+      } else {
+        const wrongMsg = question.wrongText ?? 'Chưa chính xác. Em hãy thử lại nhé!'
+        addError(question.id as any, { input: singleValue, reason: wrongMsg })
+        recordMistake(question.label, singleValue, wrongMsg)
+        setFeedback({ type: 'error', text: wrongMsg })
+      }
+      return
+    }
+
     const fb = SINGLE_FEEDBACK[question.id]
     if (hasChoice) {
       if (choiceIdx === null) {
@@ -281,6 +359,73 @@ export default function QuestionBubble({ question, onClose, onDone }: Props) {
                 }`}
               >
                 {feedback.text}
+              </div>
+            )}
+
+            {showBonus && question.bonus && (
+              <div className="mt-3 pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2.5">
+                <div className="flex items-center gap-1.5 mb-1">
+                  <span className="text-[10px] font-black text-amber-500 bg-amber-50 dark:bg-amber-950/30 px-2 py-0.5 rounded-full">CÂU HỎI BỔ SUNG</span>
+                  <span className="text-[9px] text-slate-400">(không bắt buộc)</span>
+                </div>
+                <p className="text-xs text-slate-700 dark:text-slate-200 leading-relaxed font-semibold">{question.bonus.text}</p>
+                <div>
+                  <label className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold block mb-1">{question.bonus.answerLabel}</label>
+                  {question.bonus.choiceOptions ? (
+                    <div className="grid grid-cols-2 gap-2">
+                      {question.bonus.choiceOptions.map((opt, i) => (
+                        <button
+                          key={i}
+                          onClick={() => !bonusFeedback && setBonusChoice(i)}
+                          disabled={!!bonusFeedback}
+                          className={`py-2.5 px-3 rounded-xl font-bold text-xs transition-all border ${
+                            bonusChoice === i
+                              ? 'bg-pink-600 border-pink-600 text-white'
+                              : 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 hover:border-pink-400 hover:bg-pink-50 dark:hover:bg-pink-950/20 text-slate-700 dark:text-slate-200'
+                          } ${bonusFeedback ? 'opacity-50 cursor-not-allowed' : ''}`}
+                        >
+                          {opt}
+                        </button>
+                      ))}
+                    </div>
+                  ) : (
+                    <textarea
+                      value={bonusValue}
+                      onChange={(e) => setBonusValue(e.target.value)}
+                      placeholder={question.bonus.placeholder}
+                      rows={3}
+                      disabled={!!bonusFeedback}
+                      className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-pink-500 resize-none disabled:opacity-50 disabled:cursor-not-allowed"
+                    />
+                  )}
+                </div>
+                <div className="flex gap-2">
+                  <button onClick={submitBonus} className="flex-1 py-2.5 rounded-xl font-bold text-xs bg-pink-600 hover:bg-pink-500 text-white transition-all">
+                    Gửi câu trả lời
+                  </button>
+                  <button onClick={skipBonus} className="flex-1 py-2.5 rounded-xl font-bold text-xs bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition-all">
+                    Bỏ qua
+                  </button>
+                </div>
+                {bonusFeedback && (
+                  <div
+                    className={`p-3 rounded-xl text-[11px] font-semibold border leading-relaxed ${
+                      bonusFeedback.type === 'success'
+                        ? 'bg-emerald-50 dark:bg-emerald-950/30 text-emerald-600 dark:text-emerald-400 border-emerald-200 dark:border-emerald-500/40'
+                        : 'bg-amber-50 dark:bg-amber-950/20 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-900/30'
+                    }`}
+                  >
+                    {bonusFeedback.text}
+                  </div>
+                )}
+                {bonusFeedback && (
+                  <button
+                    onClick={() => { onDone(); onClose() }}
+                    className="w-full py-2.5 rounded-xl font-bold text-xs bg-slate-800 dark:bg-slate-700 hover:bg-slate-700 dark:hover:bg-slate-600 text-white transition-all"
+                  >
+                    Tiếp tục →
+                  </button>
+                )}
               </div>
             )}
           </div>

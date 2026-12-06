@@ -17,7 +17,7 @@ export type ErrorKey =
   | 'task3'
   | 'bridge'
 
-type ModalName = 'discovery' | 'theorem' | 'converse' | 'bridge'
+type ModalName = 'discovery' | 'theorem' | 'converse' | 'bridge' | 'final'
 
 interface LessonStore {
   activeTab: 1 | 2 | 3
@@ -30,6 +30,8 @@ interface LessonStore {
   donePractices: Record<string, boolean>
   theoremSeen: boolean
   bridgeDone: boolean
+  score: number
+  bonusScore: number
 
   errors: Record<ErrorKey, ErrorEntry[]>
   modals: Record<ModalName, boolean>
@@ -52,6 +54,8 @@ interface LessonStore {
   setOpenPanel: (p: string | null) => void
   celebrate: () => void
   stopCelebrating: () => void
+  addScore: (points: number) => void
+  addBonusScore: (points: number) => void
   reset: () => void
 }
 
@@ -79,8 +83,10 @@ const initialState = {
   donePractices: {} as Record<string, boolean>,
   theoremSeen: false,
   bridgeDone: false,
+  score: 0,
+  bonusScore: 0,
   errors: emptyErrors(),
-  modals: { discovery: false, theorem: false, converse: false, bridge: false },
+  modals: { discovery: false, theorem: false, converse: false, bridge: false, final: false },
   openPanel: null as string | null,
   celebrating: false,
 }
@@ -107,6 +113,8 @@ export const useLesson = create<LessonStore>((set) => ({
   setOpenPanel: (p) => set({ openPanel: p }),
   celebrate: () => set({ celebrating: true }),
   stopCelebrating: () => set({ celebrating: false }),
+  addScore: (points) => set((s) => ({ score: s.score + points })),
+  addBonusScore: (points) => set((s) => ({ bonusScore: s.bonusScore + points })),
 
   reset: () => set({ ...initialState, errors: emptyErrors() }),
 }))

@@ -6,8 +6,8 @@
   "status": "active",
   "intro": {
     "badge": "Cùng khám phá",
-    "text": "Trong tam giác, đoạn thẳng nối trung điểm hai cạnh được gọi là đường trung bình. Đường trung bình có những tính chất gì? Chúng ta hãy cùng khám phá ở bài học ngày hôm nay nhé!",
-    "image": "https://res.cloudinary.com/dirbcviix/image/upload/v1781348887/ChatGPT_Image_15_19_31_13_thg_6_2026_jdbon0.png",
+    "text": "Một chiếc thang gấp hình chữ A có hai chân B, C cách nhau 1,6 m. Để an toàn, người ta đặt một thanh ngang MN nối trung điểm của hai cạnh thang AB, AC. Mình có thể tính được độ dài thanh ngang MN cần sử dụng không?",
+    "image": "https://res.cloudinary.com/dirbcviix/image/upload/v1796540437/Thang_ty7etx.png",
     "startLabel": "Bắt đầu khám phá"
   },
   "menu": [
@@ -19,33 +19,225 @@
   "tabs": [
     {
       "id": 1,
-      "label": "Đường trung bình",
+      "label": "Định nghĩa",
       "lockHint": "",
       "task": {
-        "title": "Nhiệm vụ thực hành",
-        "text": "Hãy vẽ tam giác ABC. Lấy M là trung điểm của AB, N là trung điểm của AC. Nối M và N. Sau khi vẽ xong, hãy bấm vào nút \"Lưu hình\".",
+        "title": "Nhiệm vụ 1",
+        "text": "Cho tam giác ABC nhọn. Gọi D là trung điểm AB, qua D vẽ đường thẳng song song với BC, cắt AC tại E. Sau khi vẽ xong, hãy bấm \"Lưu hình\".",
         "guide": [
-          "Vẽ tam giác: Dùng công cụ \"Đoạn thẳng\" để nối 3 điểm A, B, C.",
-          "Tạo trung điểm: Dùng công cụ \"Trung điểm\", bấm chọn hai điểm A và B để tạo M, rồi chọn A và C để tạo N.",
-          "Nối MN: Dùng công cụ \"Đoạn thẳng\" để nối M và N."
+          "Vẽ tam giác ABC: Dùng công cụ \"Điểm\" để tạo 3 điểm, rồi dùng \"Đoạn thẳng\" để nối.",
+          "Tạo trung điểm D: Dùng công cụ \"Trung điểm\", bấm chọn A rồi B.",
+          "Vẽ đường song song: Dùng công cụ \"Song song\", bấm vào D rồi chọn đoạn BC.",
+          "Tạo giao điểm E: Dùng công cụ \"Giao điểm\", bấm vào đường song song rồi chọn đoạn AC.",
+          "Bấm \"Lưu hình\" để kiểm tra."
+        ],
+        "saveCheck": "midpoint_parallel",
+        "failTitle": "Chưa đúng!",
+        "failMessage": "Em hãy kiểm tra lại: đã vẽ đủ tam giác ABC, trung điểm D, đường song song và giao điểm E chưa?"
+      },
+      "task2": {
+        "title": "Nhiệm vụ 2",
+        "text": "Vẽ tam giác ABC có D, E lần lượt là trung điểm của AB, AC. Nối DE. Sau khi vẽ xong, hãy bấm \"Lưu hình\".",
+        "guide": [
+          "Xóa hình vẽ cũ: Bấm \"Xóa sạch\".",
+          "Vẽ tam giác ABC: Dùng công cụ \"Điểm\" để tạo 3 điểm, rồi dùng \"Đoạn thẳng\" để nối.",
+          "Tạo trung điểm D: Dùng công cụ \"Trung điểm\", bấm chọn A rồi B.",
+          "Tạo trung điểm E: Dùng công cụ \"Trung điểm\", bấm chọn A rồi C.",
+          "Nối DE: Dùng công cụ \"Đoạn thẳng\" để nối D và E.",
+          "Bấm \"Lưu hình\" để kiểm tra."
+        ],
+        "saveCheck": "two_midpoints",
+        "failTitle": "Chưa đúng!",
+        "failMessage": "Em hãy kiểm tra lại: đã vẽ đủ tam giác ABC, 2 trung điểm D và E, và đoạn DE chưa?"
+      },
+      "questions": [
+        {
+          "id": "q1",
+          "label": "Câu hỏi 1",
+          "text": "Em có nhận xét gì về vị trí điểm E trên đoạn thẳng AC?",
+          "kind": "single",
+          "answerLabel": "Nhận xét của em:",
+          "placeholder": "Em hãy nhận xét vị trí của E...",
+          "keywords": ["trung điểm", "trungdiem", "giữa", "chia đều", "AE = EC", "AE=EC", "AE= EC"],
+          "successText": "Chính xác! E chính là trung điểm của AC. Từ đó ta có DE là đường trung bình của tam giác ABC.",
+          "wrongText": "Chưa chính xác. Em hãy dùng Hộp tính toán để so sánh AE và EC xem chúng có bằng nhau không nhé!",
+          "bonus": {
+            "text": "Bằng những kiến thức đã học, hãy chứng minh E là trung điểm AC.",
+            "answerLabel": "Chứng minh của em:",
+            "placeholder": "Em hãy viết lời chứng minh...",
+            "keywords": ["thalès", "thales", "thalê", "AD/DB", "AD/ DB", "AE/EC", "AE/ EC", "song song BC", "song song với BC"],
+            "solution": "Đáp án: Sử dụng định lí Thalès, tam giác ABC có DE // BC nên AD/DB = AE/EC. Mà D là trung điểm AB nên AD/DB = 1. Do đó AE/EC = 1, tức là AE = EC. Vậy E là trung điểm AC."
+          }
+        }
+      ],
+      "practices": [
+        {
+          "id": "p1",
+          "title": "Luyện tập 1",
+          "text": "Cho tam giác MNP có H là trung điểm MN, I là trung điểm NP, K là trung điểm MP. Hãy kể tên các đường trung bình có trong hình.",
+          "kind": "nameSegments",
+          "nameSegments": {
+            "expected": ["HK", "HI", "IK"],
+            "hint": "Đường trung bình nối trung điểm của HAI cạnh. Em hãy kiểm tra lại từng cặp trung điểm nhé!"
+          },
+          "successTitle": "Chính xác!",
+          "successText": "Ba đường trung bình của tam giác MNP là: HK, HI, IK."
+        },
+        {
+          "id": "p2",
+          "title": "Luyện tập 2",
+          "text": "Cho hình bình hành ABCD, có D, E, F, G lần lượt là trung điểm của AB, BC, CD, DA. Hãy kể tên các đường trung bình có trong hình.",
+          "kind": "nameSegments",
+          "nameSegments": {
+            "expected": ["DE", "EF", "FG", "GD"],
+            "hint": "Đường trung bình phải nằm trong một tam giác. Em hãy xem các trung điểm nào cùng nằm trên hai cạnh của một tam giác nhé!",
+            "timerHint": {
+              "seconds": 30,
+              "message": "Em hãy thử nối hai đường chéo AC và BD của hình bình hành để tạo thành các tam giác nhé!"
+            },
+            "specialHints": [
+              {
+                "trigger": ["DF", "EG"],
+                "message": "Các trung điểm này có nằm trên hai cạnh tạo thành một tam giác hay không? Hãy kiểm tra lại nhé!"
+              }
+            ]
+          },
+          "successTitle": "Xuất sắc!",
+          "successText": "Bốn đường trung bình là: DE, EF, FG, GD. Em đã hoàn thành phần Định nghĩa!"
+        }
+      ],
+      "discovery": {
+        "title": "Định nghĩa",
+        "text": "Đoạn thẳng DE nối trung điểm AB, AC chính là đường trung bình của tam giác ABC.",
+        "buttonLabel": "ĐỊNH NGHĨA"
+      }
+    },
+    {
+      "id": 2,
+      "label": "Tính chất",
+      "lockHint": "Hoàn thành phần Định nghĩa để mở khóa",
+      "task": {
+        "title": "Nhiệm vụ 3",
+        "text": "Sử dụng hộp tính toán, hãy tính tỉ số DE/BC.",
+        "guide": [
+          "Mở Hộp tính toán (nút ở góc phải).",
+          "Nhập DE/BC vào ô tính toán.",
+          "Quan sát kết quả và nhập vào câu trả lời."
         ],
         "saveCheck": null,
         "failTitle": "",
         "failMessage": ""
       },
-      "questions": [],
-      "practices": []
+      "questions": [
+        {
+          "id": "q3",
+          "label": "Câu hỏi 3",
+          "text": "Với tam giác ABC có D, E lần lượt là trung điểm của AB, AC như đã vẽ ở nhiệm vụ 2, hãy nhận xét vị trí tương đối của DE và BC.",
+          "kind": "single",
+          "answerLabel": "Nhận xét của em:",
+          "placeholder": "Em hãy nhận xét vị trí tương đối của DE và BC...",
+          "keywords": ["song song", "DE // BC", "DE song song BC", "DE//BC", "DE song song với BC"],
+          "successText": "Chính xác! DE song song với BC.",
+          "wrongText": "Chưa chính xác. Em hãy quan sát hình vẽ và so sánh hướng của DE với BC nhé!",
+          "bonus": {
+            "text": "Theo em, dựa vào kiến thức nào đã học để chứng minh DE song song BC?",
+            "answerLabel": "Kiến thức sử dụng:",
+            "placeholder": "Em hãy nêu tên định lí...",
+            "keywords": ["đảo", "thalès đảo", "thales đảo", "thalê đảo", "định lí đảo", "định lý đảo"],
+            "solution": "Đáp án: Sử dụng Định lí Thalès đảo. Vì D là trung điểm AB nên AD/DB = 1, mà AE/EC = 1 (vì E là trung điểm AC). Do đó AD/DB = AE/EC, suy ra DE // BC (Thalès đảo)."
+          }
+        },
+        {
+          "id": "q4",
+          "label": "Nhiệm vụ 3",
+          "text": "Sử dụng hộp tính toán, hãy tính tỉ số DE/BC.",
+          "kind": "single",
+          "answerLabel": "Tỉ số DE/BC:",
+          "placeholder": "Nhập kết quả (VD: 1/2)...",
+          "keywords": ["1/2", "0.5", "0,5", "1/ 2", "0, 5"],
+          "successText": "Chính xác! DE/BC = 1/2. Đường trung bình bằng nửa cạnh thứ ba.",
+          "wrongText": "Chưa chính xác. Em hãy mở Hộp tính toán, nhập DE/BC và kiểm tra kết quả nhé!",
+          "bonus": {
+            "text": "Khi thay đổi độ dài cạnh BC thì tỉ số trên có giống với kết quả trước không? Hãy dùng chức năng di chuyển, di chuyển điểm B hoặc C trên hình và kiểm tra tỉ số trong chức năng tính toán.",
+            "answerLabel": "Kết quả:",
+            "placeholder": "",
+            "keywords": [],
+            "solution": "Tỉ số DE/BC luôn bằng 1/2 bất kể tam giác thay đổi thế nào.",
+            "choiceOptions": ["Vẫn bằng 0,5", "Không còn bằng 0,5"],
+            "choiceCorrect": 0
+          }
+        }
+      ],
+      "practices": [
+        {
+          "id": "p3",
+          "title": "Luyện tập 3",
+          "text": "Cho tam giác DEF có G là trung điểm DE, H là trung điểm DF và EF = 10 cm. Tính GH.",
+          "kind": "fillBlank",
+          "fillBlank": {
+            "lines": [
+              {
+                "parts": [
+                  { "t": "△ " },
+                  { "s": { "key": "tri", "segmentLetters": "DEF", "width": "w-16", "placeholder": "..." } },
+                  { "t": " có:" }
+                ]
+              },
+              {
+                "parts": [
+                  { "t": "G là " },
+                  { "s": { "key": "g_desc", "mustContain": ["trung điểm"], "segmentLetters": "DE", "width": "w-32", "placeholder": "..." } },
+                  { "t": " (" },
+                  { "s": { "key": "g_reason", "isReason": true, "width": "w-12", "placeholder": "..." } },
+                  { "t": ")" }
+                ]
+              },
+              {
+                "parts": [
+                  { "t": "H là " },
+                  { "s": { "key": "h_desc", "mustContain": ["trung điểm"], "segmentLetters": "DF", "width": "w-32", "placeholder": "..." } },
+                  { "t": " (" },
+                  { "s": { "key": "h_reason", "isReason": true, "width": "w-12", "placeholder": "..." } },
+                  { "t": ")" }
+                ]
+              },
+              {
+                "parts": [
+                  { "t": "Suy ra: GH là " },
+                  { "s": { "key": "midseg", "mustContainAny": ["đường trung bình", "trung bình"], "width": "w-32", "placeholder": "..." } },
+                  { "t": " của △DEF" }
+                ]
+              },
+              {
+                "parts": [
+                  { "t": "=> GH = " },
+                  { "s": { "key": "ratio", "numericValue": 0.5, "width": "w-16", "placeholder": "..." } },
+                  { "t": " EF" }
+                ]
+              },
+              {
+                "parts": [
+                  { "t": "GH = " },
+                  { "s": { "key": "result", "numericValue": 5, "width": "w-20", "placeholder": "..." } },
+                  { "t": " (cm)" }
+                ]
+              }
+            ]
+          },
+          "successTitle": "Chính xác!",
+          "successText": "GH = 1/2 × 10 = 5 cm. Em đã vận dụng thành thạo tính chất đường trung bình!"
+        }
+      ]
     }
   ],
   "theorem": {
     "badge": "KIẾN THỨC TRỌNG TÂM",
-    "title": "Đường trung bình của tam giác",
-    "statement": "Đoạn thẳng nối trung điểm hai cạnh của tam giác gọi là đường trung bình của tam giác. Đường trung bình của tam giác song song với cạnh thứ ba và bằng nửa cạnh thứ ba.",
-    "gt": "Cho △ABC, M là trung điểm AB, N là trung điểm AC.",
-    "ratios": [
-      { "left": ["MN"], "right": ["BC"] }
-    ],
-    "figureCaption": "△ABC có MN là đường trung bình",
+    "title": "Tính chất đường trung bình",
+    "statement": "Đường trung bình của tam giác song song với cạnh thứ ba và bằng nửa cạnh ấy.",
+    "gt": "Cho △ABC, D là trung điểm AB, E là trung điểm AC.",
+    "ratios": [],
+    "conclusion": "DE // BC và DE = 1/2·BC (hay BC = 2·DE)",
+    "figureCaption": "△ABC có DE là đường trung bình ⟹ DE // BC và DE = 1/2·BC",
     "okLabel": "Đã ghi nhớ"
   },
   "converse": {
@@ -56,28 +248,22 @@
     "ratios": [
       { "left": ["MN"], "right": ["BC"] }
     ],
-    "conclusion": "MN ∥ BC và MN = BC/2",
+    "conclusion": "MN // BC và MN = BC/2",
     "congrats": "Chúc mừng em đã hoàn thành bài học Đường trung bình trong tam giác!",
     "okLabel": "Hoàn thành bài học"
   },
   "realWorld": {
-    "badge": "ÁP DỤNG THỰC TẾ",
+    "badge": "CÂU HỎI CUỐI BÀI",
     "title": "Ứng dụng của đường trung bình",
-    "text": "Trong xây dựng cầu thang, người ta thường đặt một thanh thép ngang nối giữa hai dầm chính. Thanh thép này chính là đường trung bình của tam giác tạo bởi hai dầm và mặt đất — giúp cầu thang vững chắc, không bị võng.",
-    "question": "Thanh thép ngang ở giữa cầu thang có tính chất gì so với mặt đất (cạnh đáy)?",
+    "text": "Một chiếc thang gấp hình chữ A có hai chân B, C cách nhau 1,6 m. Để an toàn, người ta đặt một thanh ngang MN nối trung điểm của hai cạnh thang AB, AC.",
+    "question": "Hãy tính độ dài thanh ngang MN.",
     "image": "https://res.cloudinary.com/dirbcviix/image/upload/v1796540437/Thang_ty7etx.png",
-    "imageFallback": "https://placehold.co/600x240/fce7f3/db2777?text=Thang+Cau",
-    "options": [
-      { "id": "a", "label": "Song song với mặt đất và bằng nửa chiều dài mặt đất" },
-      { "id": "b", "label": "Vuông góc với mặt đất" }
-    ],
-    "correctId": "a",
-    "wrongFeedback": "Chưa chính xác! Thanh thép ngang chính là đường trung bình — nó song song với cạnh đáy và bằng nửa cạnh đáy nhé!",
-    "solution": {
-      "lead": "Thanh thép ngang là đường trung bình của tam giác:",
-      "ratio": ["MN", "BC", "MN", "BC"],
-      "formula": "MN = BC/2",
-      "congrats": "Chúc mừng em!"
+    "freeText": {
+      "acceptValues": [0.8, 80],
+      "unitRequired": true,
+      "unitHint": "Gần đúng rồi! Em nhớ thêm đơn vị (m hoặc cm) nhé!",
+      "solutionText": "△ABC có:\nM là trung điểm AB (gt)\nN là trung điểm AC (gt)\nSuy ra: MN là đường trung bình của △ABC\n⟹ MN = 1/2 · BC\nMN = 1/2 · 1,6 = 0,8 (m)",
+      "congrats": "MN = 0,8 m (hay 80 cm). Em đã hoàn thành bài học!"
     }
   }
 }

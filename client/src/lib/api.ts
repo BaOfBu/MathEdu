@@ -75,4 +75,7 @@ export const api = {
 
   chat: (systemPrompt: string, messages: { role: string; text: string }[]) =>
     request<{ reply: string }>('/chat', { method: 'POST', body: JSON.stringify({ systemPrompt, messages }) }),
+
+  addBonusPoints: (points: number) =>
+    request<{ ok: boolean; bonusPoints: number }>('/auth/bonus-points', { method: 'POST', body: JSON.stringify({ points }) }),
 }

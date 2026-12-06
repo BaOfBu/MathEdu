@@ -1,10 +1,10 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import PanelShell from './PanelShell'
 import { useLesson } from '../../store/lesson'
 import { useGeometry } from '../../store/geometry'
-import { isApproxRatio, hasEqualMeaning, hasNotEqualMeaning, hasProportionText, gradeProof } from '../../lib/grading'
+import { isApproxRatio, hasEqualMeaning, hasNotEqualMeaning, hasProportionText, gradeProof, gradeFillBlank } from '../../lib/grading'
 import { recordMistake } from '../../lib/mistakes'
-import type { TabPractice, ProofPart } from '../../types'
+import type { TabPractice, ProofPart, FillBlankSlot } from '../../types'
 
 interface Props {
   practice: TabPractice
@@ -40,6 +40,10 @@ export default function PracticeModal({ practice, onClose, onDone }: Props) {
   const [values, setValues] = useState<Record<string, string>>({})
   const [compareChoices, setCompareChoices] = useState<Record<string, number>>({})
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
+  const [nameSegValue, setNameSegValue] = useState('')
+  const [timerHint, setTimerHint] = useState<string | null>(null)
+  const [specialHint, setSpecialHint] = useState<string | null>(null)
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   useEffect(() => {
     if (feedback?.type === 'success') {
@@ -50,6 +54,15 @@ export default function PracticeModal({ practice, onClose, onDone }: Props) {
       return () => clearTimeout(t)
     }
   }, [feedback])
+
+  useEffect(() => {
+    if (practice.kind === 'nameSegments' && practice.nameSegments?.timerHint) {
+      timerRef.current = setTimeout(() => {
+        setTimerHint(practice.nameSegments!.timerHint!.message)
+      }, practice.nameSegments.timerHint.seconds * 1000)
+      return () => { if (timerRef.current) clearTimeout(timerRef.current) }
+    }
+  }, [practice.kind, practice.nameSegments])
 
   const errorKey = practice.id as 'p1' | 'p2' | 'p3'
 
@@ -81,7 +94,7 @@ export default function PracticeModal({ practice, onClose, onDone }: Props) {
         return item.expected === 'equal' ? idx === 0 : idx === 1
       })
       if (results.every(Boolean)) {
-        setFeedback({ type: 'success', text: `${practice.successTitle} ${practice.successText}` })
+          setFeedback({ type: 'success', text: `${practice.successTitle} ${practice.successText}` })
       } else {
         const wrongIdx = results.findIndex((r) => !r)
         const item = items[wrongIdx]
@@ -120,6 +133,43 @@ export default function PracticeModal({ practice, onClose, onDone }: Props) {
       addError(errorKey, { input: Object.values(values).join(' | '), reason: result.reason ?? 'Chưa chính xác.' })
       recordMistake(practice.title, Object.values(values).join(' | '), result.reason ?? 'Chưa chính xác.')
       setFeedback({ type: 'error', text: `Gợi ý: ${result.reason ?? 'Em hãy kiểm tra lại từng ô trống nhé!'}` })
+    }
+  }
+
+  function submitNameSegments() {
+    const config = practice.nameSegments!
+    const answer = nameSegValue.replace(/\s/g, '').toLowerCase()
+    const allFound = config.expected.every((seg) => answer.includes(seg.toLowerCase()))
+    if (allFound) {
+      setFeedback({ type: 'success', text: `${practice.successTitle} ${practice.successText}` })
+      return
+    }
+    // Check special hints
+    if (config.specialHints) {
+      for (const sh of config.specialHints) {
+        if (sh.trigger.some((t) => answer.includes(t.toLowerCase()))) {
+          setSpecialHint(sh.message)
+          return
+        }
+      }
+    }
+    const missing = config.expected.filter((seg) => !answer.includes(seg.toLowerCase()))
+    const hint = config.hint ?? `Em còn thiếu: ${missing.join(', ')}. Hãy thử lại nhé!`
+    addError(errorKey, { input: nameSegValue, reason: hint })
+    recordMistake(practice.title, nameSegValue, hint)
+    setFeedback({ type: 'error', text: hint })
+  }
+
+  function submitFillBlank() {
+    const config = practice.fillBlank!
+    const result = gradeFillBlank(values, config.lines)
+    if (result.allCorrect) {
+      setFeedback({ type: 'success', text: `${practice.successTitle} ${practice.successText}` })
+    } else {
+      const hint = result.firstWrong?.hint ?? 'Em hãy kiểm tra lại từng ô trống nhé!'
+      addError(errorKey, { input: Object.values(values).join(' | '), reason: hint })
+      recordMistake(practice.title, Object.values(values).join(' | '), hint)
+      setFeedback({ type: 'error', text: `Gợi ý: ${hint}` })
     }
   }
 
@@ -214,13 +264,59 @@ export default function PracticeModal({ practice, onClose, onDone }: Props) {
         </div>
       )}
 
-      {feedback && (
-        <div className="mt-4 space-y-2">
-          {feedback.type === 'success' && (
-            <div className="p-3 rounded-xl text-xs font-bold border leading-relaxed bg-emerald-100 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-600/50">
-              ✓ Trả lời chính xác!
+      {practice.kind === 'nameSegments' && (
+        <div className="space-y-3">
+          <input
+            value={nameSegValue}
+            onChange={(e) => { setNameSegValue(e.target.value); setSpecialHint(null) }}
+            placeholder="Gõ tên các đoạn thẳng (VD: HK, HI, IK)..."
+            className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-900 dark:text-slate-100 font-mono focus:outline-none focus:border-emerald-500"
+          />
+          {timerHint && (
+            <div className="p-3 rounded-xl text-[11px] font-semibold border leading-relaxed bg-amber-50 dark:bg-amber-950/20 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-900/30">
+              💡 Gợi ý: {timerHint}
             </div>
           )}
+          {specialHint && (
+            <div className="p-3 rounded-xl text-[11px] font-semibold border leading-relaxed bg-amber-50 dark:bg-amber-950/20 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-900/30">
+              💡 {specialHint}
+            </div>
+          )}
+          <button onClick={submitNameSegments} className="w-full py-2.5 rounded-xl font-bold text-xs bg-emerald-600 hover:bg-emerald-500 text-white transition-all">
+            Kiểm tra
+          </button>
+        </div>
+      )}
+
+      {practice.kind === 'fillBlank' && (
+        <div className="space-y-4">
+          <div className="space-y-3 bg-slate-50 dark:bg-slate-950/40 p-4 rounded-xl border border-slate-200 dark:border-slate-800">
+            {practice.fillBlank!.lines.map((line, i) => (
+              <div key={i} className="flex flex-wrap items-center gap-1.5 text-xs text-slate-700 dark:text-slate-200">
+                {line.parts.map((part, j) =>
+                  't' in part ? (
+                    <span key={j} className="font-medium">{part.t}</span>
+                  ) : (
+                    <input
+                      key={j}
+                      value={values[part.s.key] ?? ''}
+                      onChange={(e) => setVal(part.s.key, e.target.value)}
+                      placeholder={part.s.placeholder ?? '?'}
+                      className={`${part.s.width ?? 'w-20'} px-2 py-1 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-slate-100 font-mono text-center focus:outline-none focus:border-emerald-500`}
+                    />
+                  ),
+                )}
+              </div>
+            ))}
+          </div>
+          <button onClick={submitFillBlank} className="w-full py-2.5 rounded-xl font-bold text-xs bg-emerald-600 hover:bg-emerald-500 text-white transition-all">
+            Kiểm tra
+          </button>
+        </div>
+      )}
+
+      {feedback && (
+        <div className="mt-4">
           {feedback.type === 'success' ? <SuccessBox title={practice.successTitle} text={practice.successText} /> : <ErrorBox text={feedback.text} />}
         </div>
       )}

@@ -14,7 +14,7 @@
     { "id": "learn", "label": "Bắt đầu học", "icon": "play", "enabled": true },
     { "id": "reinforce", "label": "Củng cố", "icon": "puzzle", "enabled": true },
     { "id": "practice", "label": "Luyện tập", "icon": "dumbbell", "enabled": true },
-    { "id": "quiz", "label": "Kiểm tra", "icon": "clipboard", "enabled": true }
+    { "id": "quiz", "label": "Kiểm tra", "icon": "clipboard", "enabled": false }
   ],
   "tabs": [
     {
@@ -310,17 +310,19 @@
         },
         {
           "id": "p3",
-          "question": "△DEF, M là trung điểm DE, N là trung điểm DF. Biết EF = 12 cm. Tính MN?",
-          "options": ["4 cm", "6 cm", "8 cm", "12 cm"],
-          "correctIndex": 1,
-          "explanation": "MN là đường trung bình của △DEF ⟹ MN = EF/2 = 12/2 = 6 cm."
+          "question": "Để đo khoảng cách giữa hai điểm B, C ở hai đầu một cái ao, người ta chọn điểm A rồi lấy D ∈ AB, E ∈ AC sao cho DE // BC, đo được AD = 20 m, AB = 50 m, DE = 18 m. Tính BC.",
+          "options": ["36 m", "40 m", "45 m", "50 m"],
+          "correctIndex": 2,
+          "explanation": "AD/AB = DE/BC ⟹ 20/50 = 18/BC ⟹ BC = 18·50/20 = 45 m.",
+          "image": "https://res.cloudinary.com/dirbcviix/image/upload/v1796540812/Ho_nuoc_thales_jt4awa.png"
         },
         {
           "id": "p4",
-          "question": "Một cây cột điện cao 12 m đổ bóng dài 8 m. Cùng lúc đó, một cây cột khác đổ bóng dài 5 m. Chiều cao cây cột thứ hai là bao nhiêu?",
-          "options": ["6 m", "7,5 m", "9 m", "10 m"],
-          "correctIndex": 1,
-          "explanation": "Hai cột điện và bóng của chúng tạo thành hai tam giác đồng dạng (Thalès). h/5 = 12/8 ⟹ h = 12·5/8 = 7,5 m."
+          "question": "Để đo chiều cao AB của một bức tường, các bạn học sinh đặt cọc CD = 3 m vuông góc với mặt đất, cách chân tường CA = 5 m. Điểm E trên mặt đất là giao điểm của hai tia BD và AC, đo được CE = 2,5 m. Tính chiều cao bức tường.",
+          "options": ["6 m", "7,5 m", "9 m", "12 m"],
+          "correctIndex": 2,
+          "explanation": "Áp dụng định lí Thalès cho △EAB có CD // AB: CD/AB = EC/EA. EA = EC + CA = 2,5 + 5 = 7,5 m. ⟹ 3/AB = 2,5/7,5 ⟹ AB = 3·7,5/2,5 = 9 m.",
+          "image": "https://res.cloudinary.com/dirbcviix/image/upload/v1796540818/Do_bong_puhjz7.png"
         },
         {
           "id": "p5",

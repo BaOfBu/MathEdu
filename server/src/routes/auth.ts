@@ -76,6 +76,7 @@ router.post(
       userType,
       role: isRoot ? 'root_admin' : userType === 'teacher' ? 'teacher' : 'student',
       requestAdmin: isRoot ? false : !!body.requestAdmin,
+      bonusPoints: 0,
       createdAt: now,
       lastActiveAt: now,
     }
@@ -226,6 +227,22 @@ router.post(
     await deleteFpRequest(fp.id)
     await logActivity('Đã đổi mật khẩu mới thành công', updated, 'fp_done')
     res.json({ ok: true })
+  }),
+)
+
+router.post(
+  '/bonus-points',
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const { points } = req.body as { points?: number }
+    const amount = Math.min(Math.max(points ?? 0, 0), 100)
+    if (amount === 0) {
+      res.json({ ok: true, bonusPoints: req.user!.bonusPoints ?? 0 })
+      return
+    }
+    const current = req.user!.bonusPoints ?? 0
+    const updated = (await updateUser(req.user!.uid, { bonusPoints: current + amount })) ?? req.user!
+    res.json({ ok: true, bonusPoints: updated.bonusPoints ?? current + amount })
   }),
 )
 

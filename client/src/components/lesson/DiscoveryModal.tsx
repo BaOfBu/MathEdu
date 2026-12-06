@@ -5,13 +5,17 @@ interface Props {
   discovery: { title: string; text: string; buttonLabel: string }
 }
 
-export default function DiscoveryModal({ discovery }: Props) {
+export default function DiscoveryModal({ discovery, onDone }: Props & { onDone?: () => void }) {
   const closeModal = useLesson((s) => s.closeModal)
   const openModal = useLesson((s) => s.openModal)
 
   function complete() {
     closeModal('discovery')
-    openModal('theorem')
+    if (onDone) {
+      onDone()
+    } else {
+      openModal('theorem')
+    }
   }
 
   return (

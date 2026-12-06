@@ -169,6 +169,11 @@ export default function QuizView({ lessonId, quiz }: Props) {
           <h2 className="text-lg md:text-xl font-bold text-slate-900 dark:text-slate-100 leading-relaxed">
             {question.question}
           </h2>
+          {question.image && (
+            <div className="mt-4 flex justify-center">
+              <img src={question.image} alt="" className="max-h-48 object-contain rounded-lg" />
+            </div>
+          )}
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

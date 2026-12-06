@@ -71,11 +71,14 @@ export default function TheoremModal({ theorem, onOk }: Props) {
           <p className="font-bold text-pink-500 dark:text-pink-400 mb-1">GT</p>
           <p className="mb-3">{theorem.gt}</p>
           <p className="font-bold text-emerald-500 dark:text-emerald-300 mb-2">KL</p>
-          <div className="grid grid-cols-3 gap-2 bg-slate-100 dark:bg-slate-950/80 p-3 rounded-xl border border-slate-200 dark:border-slate-800">
-            {theorem.ratios.map((rp, i) => (
+          {theorem.ratios.map((rp, i) => (
+            <div className="grid grid-cols-3 gap-2 bg-slate-100 dark:bg-slate-950/80 p-3 rounded-xl border border-slate-200 dark:border-slate-800">
               <RatioPair key={i} l={rp.left} r={rp.right} />
-            ))}
-          </div>
+            </div>
+          ))}
+          {theorem.conclusion && (
+            <p className="mt-2 text-emerald-700 dark:text-emerald-300 font-bold">⟹ {theorem.conclusion}</p>
+          )}
         </div>
       </div>
       <button

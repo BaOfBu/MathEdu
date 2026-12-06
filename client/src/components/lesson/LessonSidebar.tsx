@@ -20,8 +20,12 @@ export default function LessonSidebar({ lesson }: { lesson: LessonContent }) {
   const markTask2Saved = useLesson((s) => s.markTask2Saved)
   const addError = useLesson((s) => s.addError)
   const setOpenPanel = useLesson((s) => s.setOpenPanel)
+  const openPanel = useLesson((s) => s.openPanel)
+  const openModal = useLesson((s) => s.openModal)
+  const task1Saved = useLesson((s) => s.task1Saved)
 
-  const activeTask = lesson.tabs.find((t) => t.id === activeTab)?.task
+  const activeTabData = lesson.tabs.find((t) => t.id === activeTab)
+  const activeTask = task1Saved && activeTabData?.task2 ? activeTabData.task2 : activeTabData?.task
 
   function handleSave() {
     const check = activeTask?.saveCheck
@@ -54,6 +58,48 @@ export default function LessonSidebar({ lesson }: { lesson: LessonContent }) {
       } else {
         addError('task1', { input: 'hình vẽ', reason: activeTask?.failMessage ?? '' })
         showToast(activeTask?.failMessage ?? 'Kiểm tra lại hình vẽ nhé!')
+      }
+    } else if (check === 'midpoint_parallel') {
+      const names = new Set(points.map((p) => p.name))
+      const hasTriangle = names.has('A') && names.has('B') && names.has('C')
+      const hasMidpoint = points.some((p) => p.constraint?.type === 'midpoint')
+      const hasParallel = parallels.length >= 1
+      const hasIntersection = points.some((p) => p.constraint?.type === 'intersection')
+      const ok = hasTriangle && hasMidpoint && hasParallel && hasIntersection
+      if (ok) {
+        markSaved()
+        markTask1Saved()
+        showToast('Đã lưu! Hãy bấm "Câu hỏi 1" để tiếp tục.')
+        setOpenPanel('q1')
+      } else {
+        const missing: string[] = []
+        if (!hasTriangle) missing.push('tam giác ABC')
+        if (!hasMidpoint) missing.push('trung điểm M')
+        if (!hasParallel) missing.push('đường song song')
+        if (!hasIntersection) missing.push('giao điểm E')
+        addError('task1', { input: 'hình vẽ', reason: `Thiếu: ${missing.join(', ')}` })
+        showToast(activeTask?.failMessage ?? `Em còn thiếu: ${missing.join(', ')}. Hãy kiểm tra lại nhé!`)
+      }
+    } else if (check === 'two_midpoints') {
+      const names = new Set(points.map((p) => p.name))
+      const hasTriangle = names.has('A') && names.has('B') && names.has('C')
+      const midpoints = points.filter((p) => p.constraint?.type === 'midpoint')
+      const hasTwoMidpoints = midpoints.length >= 2
+      const hasSegment = segments.length >= 3
+      const ok = hasTriangle && hasTwoMidpoints && hasSegment
+      if (ok) {
+        markSaved()
+        markTask2Saved()
+        showToast('Đã lưu!')
+        const tab = lesson.tabs.find((t) => t.id === activeTab)
+        if (tab?.discovery) openModal('discovery')
+      } else {
+        const missing: string[] = []
+        if (!hasTriangle) missing.push('tam giác ABC')
+        if (!hasTwoMidpoints) missing.push('2 trung điểm D, E')
+        if (!hasSegment) missing.push('đoạn DE')
+        addError('task1', { input: 'hình vẽ', reason: `Thiếu: ${missing.join(', ')}` })
+        showToast(activeTask?.failMessage ?? `Em còn thiếu: ${missing.join(', ')}. Hãy kiểm tra lại nhé!`)
       }
     }
   }
