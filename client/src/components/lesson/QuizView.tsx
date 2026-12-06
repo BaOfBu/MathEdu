@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { recordMistake } from '../../lib/mistakes'
 import type { Quiz } from '../../types'
 
 interface Props {
@@ -74,7 +75,15 @@ export default function QuizView({ lessonId, quiz }: Props) {
   function handleSelect(idx: number) {
     if (answered) return
     setSelected(idx)
-    if (idx === question.correctIndex) setScore((s) => s + 1)
+    if (idx === question.correctIndex) {
+      setScore((s) => s + 1)
+    } else {
+      recordMistake(
+        `${quiz.title} - Câu ${currentIndex + 1}`,
+        question.options[idx],
+        question.explanation ?? `Đáp án đúng: ${question.options[question.correctIndex]}`,
+      )
+    }
   }
 
   function handleNext() {

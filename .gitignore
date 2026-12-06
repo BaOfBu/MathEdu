@@ -12,3 +12,4 @@ server/data/
 .opencode/
 opencode.lnk
 opencode.json
+*.pdf

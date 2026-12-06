@@ -250,10 +250,10 @@
       "questions": [
         {
           "id": "r1",
-          "question": "Trong tam giác ABC, nếu DE ∥ BC (D ∈ AB, E ∈ AC) thì tỉ số AD/DB bằng?",
-          "options": ["AB/AC", "AE/EC", "BC/DE", "AC/AB"],
+          "question": "Trong tam giác MNP, nếu QR ∥ NP (Q ∈ MP, R ∈ MP) thì tỉ số MQ/QP bằng?",
+          "options": ["MP/MP", "MR/RN", "NP/QR", "MP/MR"],
           "correctIndex": 1,
-          "explanation": "Theo định lí Thalès, DE ∥ BC ⟹ AD/DB = AE/EC."
+          "explanation": "Theo định lí Thalès, QR ∥ NP ⟹ MQ/QP = MR/RN."
         },
         {
           "id": "r2",
@@ -269,24 +269,24 @@
         },
         {
           "id": "r3",
-          "question": "Nếu trong △ABC có AD/DB = AE/EC (D ∈ AB, E ∈ AC) thì DE...",
-          "options": ["Song song với BC", "Bằng BC", "Cắt BC tại một điểm", "Vuông góc với BC"],
+          "question": "Nếu trong △GHI có GK/KH = GL/LI (K ∈ GH, L ∈ GI) thì KL...",
+          "options": ["Song song với HI", "Bằng HI", "Cắt HI tại một điểm", "Vuông góc với HI"],
           "correctIndex": 0,
-          "explanation": "Đây là định lí Thalès đảo: các đoạn thẳng tỉ lệ ⟹ DE ∥ BC."
+          "explanation": "Đây là định lí Thalès đảo: các đoạn thẳng tỉ lệ ⟹ KL ∥ HI."
         },
         {
           "id": "r4",
-          "question": "Điểm M là trung điểm của đoạn AB. Tỉ số AM/MB bằng?",
+          "question": "Điểm X là trung điểm của đoạn YZ. Tỉ số XY/YZ bằng?",
           "options": ["1/2", "2", "1", "1/3"],
-          "correctIndex": 2,
-          "explanation": "M là trung điểm ⟹ AM = MB ⟹ AM/MB = 1."
+          "correctIndex": 0,
+          "explanation": "X là trung điểm ⟹ XY = YZ/2 ⟹ XY/YZ = 1/2."
         },
         {
           "id": "r5",
-          "question": "Trong △ABC, DE ∥ BC, AD = 3, DB = 6. Tỉ số AD/DB bằng?",
-          "options": ["1/3", "2", "3", "1/2"],
-          "correctIndex": 3,
-          "explanation": "AD/DB = 3/6 = 1/2."
+          "question": "Trong △DEF, KL ∥ EF, DK = 4, KE = 8. Tỉ số DK/KE bằng?",
+          "options": ["1/4", "2", "1/2", "4"],
+          "correctIndex": 2,
+          "explanation": "DK/KE = 4/8 = 1/2."
         }
       ]
     },
@@ -296,38 +296,38 @@
       "questions": [
         {
           "id": "p1",
-          "question": "△ABC, DE ∥ BC, AD = 4, DB = 6, AE = 3. Tính EC?",
-          "options": ["4", "4,5", "5", "6"],
-          "correctIndex": 1,
-          "explanation": "AD/DB = AE/EC ⟹ 4/6 = 3/EC ⟹ EC = 3·6/4 = 4,5."
+          "question": "△MNP, QR ∥ NP, MQ = 5, QP = 10, MR = 7. Tính RN?",
+          "options": ["7", "10,5", "14", "3,5"],
+          "correctIndex": 2,
+          "explanation": "MQ/QP = MR/RN ⟹ 5/10 = 7/RN ⟹ RN = 7·10/5 = 14."
         },
         {
           "id": "p2",
-          "question": "△ABC, DE ∥ BC, AD = 6, DB = 3, AE = 4. Tính EC?",
-          "options": ["3", "4", "2", "6"],
+          "question": "△GHI, KL ∥ HI, GK = 3, KH = 6, GI = 15. Tính LI?",
+          "options": ["5", "7,5", "10", "12"],
           "correctIndex": 2,
-          "explanation": "AD/DB = AE/EC ⟹ 6/3 = 4/EC ⟹ EC = 4·3/6 = 2."
+          "explanation": "GK/KH = GL/LI ⟹ 3/6 = GL/LI. Mà GL + LI = 15. GL/LI = 1/2 ⟹ LI = 2·GL. GL + 2·GL = 15 ⟹ GL = 5, LI = 10."
         },
         {
           "id": "p3",
-          "question": "△ABC, M là trung điểm AB, N là trung điểm AC. Tỉ số MN/BC bằng?",
-          "options": ["1", "1/3", "2", "1/2"],
-          "correctIndex": 3,
-          "explanation": "MN là đường trung bình của △ABC ⟹ MN = BC/2 ⟹ MN/BC = 1/2."
+          "question": "△DEF, M là trung điểm DE, N là trung điểm DF. Biết EF = 12 cm. Tính MN?",
+          "options": ["4 cm", "6 cm", "8 cm", "12 cm"],
+          "correctIndex": 1,
+          "explanation": "MN là đường trung bình của △DEF ⟹ MN = EF/2 = 12/2 = 6 cm."
         },
         {
           "id": "p4",
-          "question": "△ABC, DE ∥ BC, AB = 10, AD = 4. Tính DB?",
-          "options": ["6", "4", "14", "2,5"],
-          "correctIndex": 0,
-          "explanation": "D ∈ AB ⟹ DB = AB − AD = 10 − 4 = 6."
+          "question": "Một cây cột điện cao 12 m đổ bóng dài 8 m. Cùng lúc đó, một cây cột khác đổ bóng dài 5 m. Chiều cao cây cột thứ hai là bao nhiêu?",
+          "options": ["6 m", "7,5 m", "9 m", "10 m"],
+          "correctIndex": 1,
+          "explanation": "Hai cột điện và bóng của chúng tạo thành hai tam giác đồng dạng (Thalès). h/5 = 12/8 ⟹ h = 12·5/8 = 7,5 m."
         },
         {
           "id": "p5",
-          "question": "△ABC, DE ∥ BC, AD/DB = 2/3, AE = 6. Tính EC?",
-          "options": ["4", "8", "12", "9"],
-          "correctIndex": 3,
-          "explanation": "AD/DB = AE/EC ⟹ 2/3 = 6/EC ⟹ EC = 6·3/2 = 9."
+          "question": "△RST, UV ∥ ST, RU/UT = 3/5, RV = 6 cm. Tính VS?",
+          "options": ["8 cm", "10 cm", "12 cm", "15 cm"],
+          "correctIndex": 1,
+          "explanation": "RU/UT = RV/VS ⟹ 3/5 = 6/VS ⟹ VS = 6·5/3 = 10 cm."
         }
       ]
     },
@@ -337,38 +337,38 @@
       "questions": [
         {
           "id": "k1",
-          "question": "△ABC, DE ∥ BC, AD = 5, DB = 10, AC = 12. Tính AE?",
-          "options": ["6", "4", "8", "16"],
-          "correctIndex": 1,
-          "explanation": "AD/AB = AE/AC ⟹ 5/15 = AE/12 ⟹ AE = 12·5/15 = 4."
+          "question": "△MNP, QR ∥ NP, MQ = 5, QP = 10, MN = 12. Tính MR?",
+          "options": ["4", "6", "8", "10"],
+          "correctIndex": 0,
+          "explanation": "MQ/QP = MR/RN ⟹ 5/10 = MR/RN ⟹ RN = 2·MR. Mà MR + RN = MN = 12. MR + 2·MR = 12 ⟹ MR = 4."
         },
         {
           "id": "k2",
-          "question": "△ABC, DE ∥ BC, AD/DB = 1/2, AB = 9. Tính AD?",
-          "options": ["6", "4,5", "3", "1,5"],
-          "correctIndex": 2,
-          "explanation": "AD/DB = 1/2 ⟹ AD = AB/3 = 9/3 = 3."
+          "question": "△GHI, KL ∥ HI, GK/KH = 2/3, GI = 20. Tính GL?",
+          "options": ["8", "10", "12", "15"],
+          "correctIndex": 0,
+          "explanation": "GK/KH = GL/LI ⟹ 2/3 = GL/LI. GL + LI = 20. GL/LI = 2/3 ⟹ LI = 3·GL/2. GL + 3·GL/2 = 20 ⟹ 5·GL/2 = 20 ⟹ GL = 8."
         },
         {
           "id": "k3",
-          "question": "Trong △ABC, D ∈ AB, E ∈ AC, DE ∥ BC. Phát biểu nào SAI?",
-          "options": ["AD/DB = AE/EC", "AD/AB = AE/AC", "AD/DB = AE/AC", "DE/BC = AD/AB"],
+          "question": "Trong △DEF, K ∈ DE, L ∈ DF, KL ∥ EF. Phát biểu nào SAI?",
+          "options": ["DK/KE = DL/LF", "DK/DE = DL/DF", "DK/KE = DL/DF", "KL/EF = DK/DE"],
           "correctIndex": 2,
-          "explanation": "AD/DB = AE/AC là sai; tỉ lệ đúng là AD/DB = AE/EC (hoặc AD/AB = AE/AC)."
+          "explanation": "DK/KE = DL/DF là sai; tỉ lệ đúng là DK/KE = DL/LF (hoặc DK/DE = DL/DF)."
         },
         {
           "id": "k4",
-          "question": "△ABC, DE ∥ BC, AD = 3, DB = 5, AE = 4,5. Tính EC?",
-          "options": ["6", "7,5", "8", "9"],
-          "correctIndex": 1,
-          "explanation": "AD/DB = AE/EC ⟹ 3/5 = 4,5/EC ⟹ EC = 4,5·5/3 = 7,5."
+          "question": "△RST, UV ∥ ST, RU = 4, UT = 6, RV = 3. Tính VS?",
+          "options": ["4,5", "5", "6", "7,5"],
+          "correctIndex": 0,
+          "explanation": "RU/UT = RV/VS ⟹ 4/6 = 3/VS ⟹ VS = 3·6/4 = 4,5."
         },
         {
           "id": "k5",
-          "question": "△ABC, M, N lần lượt là trung điểm của AB, AC. Biết BC = 14. Tính MN?",
-          "options": ["14", "3,5", "7", "28"],
+          "question": "Một chiếc cầu dài 200 m được thiết kế với các dây cáp song song. Nếu dây cáp ngắn nhất dài 15 m và dây cáp dài nhất dài 25 m, dây cáp ở chính giữa cầu dài bao nhiêu?",
+          "options": ["18 m", "19 m", "20 m", "22 m"],
           "correctIndex": 2,
-          "explanation": "MN là đường trung bình ⟹ MN = BC/2 = 14/2 = 7."
+          "explanation": "Các dây cáp song song tạo thành các đoạn tỉ lệ (Thalès). Dây ở giữa là trung bình cộng: (15 + 25)/2 = 20 m."
         }
       ]
     }

@@ -63,18 +63,18 @@
   "realWorld": {
     "badge": "ÁP DỤNG THỰC TẾ",
     "title": "Ứng dụng của đường trung bình",
-    "text": "Đường trung bình được ứng dụng rộng rãi trong xây dựng, thiết kế và đo đạc.",
-    "question": "Đường trung bình của tam giác có tính chất gì?",
-    "image": "https://res.cloudinary.com/dirbcviix/image/upload/v1781348887/ChatGPT_Image_15_19_31_13_thg_6_2026_jdbon0.png",
-    "imageFallback": "https://placehold.co/600x240/fce7f3/db2777?text=Duong+Trung+Binh",
+    "text": "Trong xây dựng cầu thang, người ta thường đặt một thanh thép ngang nối giữa hai dầm chính. Thanh thép này chính là đường trung bình của tam giác tạo bởi hai dầm và mặt đất — giúp cầu thang vững chắc, không bị võng.",
+    "question": "Thanh thép ngang ở giữa cầu thang có tính chất gì so với mặt đất (cạnh đáy)?",
+    "image": "https://res.cloudinary.com/dirbcviix/image/upload/v1796540437/Thang_ty7etx.png",
+    "imageFallback": "https://placehold.co/600x240/fce7f3/db2777?text=Thang+Cau",
     "options": [
-      { "id": "a", "label": "Song song với cạnh thứ ba và bằng nửa cạnh thứ ba" },
-      { "id": "b", "label": "Vuông góc với cạnh thứ ba" }
+      { "id": "a", "label": "Song song với mặt đất và bằng nửa chiều dài mặt đất" },
+      { "id": "b", "label": "Vuông góc với mặt đất" }
     ],
     "correctId": "a",
-    "wrongFeedback": "Chưa chính xác! Em hãy nhớ lại tính chất đường trung bình nhé!",
+    "wrongFeedback": "Chưa chính xác! Thanh thép ngang chính là đường trung bình — nó song song với cạnh đáy và bằng nửa cạnh đáy nhé!",
     "solution": {
-      "lead": "Theo định lí đường trung bình:",
+      "lead": "Thanh thép ngang là đường trung bình của tam giác:",
       "ratio": ["MN", "BC", "MN", "BC"],
       "formula": "MN = BC/2",
       "congrats": "Chúc mừng em!"
